@@ -986,7 +986,6 @@ function prowHtml(m){
         <input value="${esc(v.nome)}" data-f="vnome" aria-label="Nome da escolha">
         <input value="${String(v.preco).replace('.',',')}" data-f="vpreco" inputmode="decimal" aria-label="Valor da escolha">
         <button class="b d" data-a="delv" aria-label="Remover escolha ${esc(v.nome)}">Remover</button></div>`).join('')}
-      <button class="b" data-a="addv">${vs.length?'Adicionar escolha':'Adicionar escolha obrigatória (ex.: tamanho)'}</button>
     </div>
     ${db.grupos.length?`<small class="h">Opcionais deste produto:</small><div class="chips">${db.grupos.map(g=>{const on=(m.grupos||[]).includes(g.id);
       return `<button class="chip${on?' on':''}" aria-pressed="${on}" data-a="vinc" data-g="${g.id}">${esc(g.nome)}</button>`}).join('')}</div>`:''}
@@ -2335,7 +2334,6 @@ prowHtml=function(m){
         <input value="${esc(v.nome)}" data-f="vnome" aria-label="Nome da escolha">
         <input value="${String(v.preco).replace('.',',')}" data-f="vpreco" inputmode="decimal" aria-label="Valor da escolha">
         <button class="b d" data-a="delv" aria-label="Remover escolha ${esc(v.nome)}">Remover</button></div>`).join('')}
-      <button class="b" data-a="addv">${vs.length?'Adicionar escolha':'Adicionar escolha obrigatória (ex.: tamanho)'}</button>
     </div>
     ${db.grupos.length?`<small class="h">Opcionais deste produto:</small><div class="chips">${db.grupos.map(g=>{const on=(m.grupos||[]).includes(g.id);
       return `<button class="chip${on?' on':''}" aria-pressed="${on}" data-a="vinc" data-g="${g.id}">${esc(g.nome)}</button>`}).join('')}</div>`:''}
@@ -2367,7 +2365,6 @@ $('#pbody').onchange=async e=>{const f=e.target.dataset.f;if(!PD||!f)return;
 $('#pbody').onclick=async e=>{const b=e.target.closest('button');if(!b||!PD)return;const a=b.dataset.a;
   if(a==='delfoto'){PD.imagem='';pRe()}
   else if(a==='vinc'){const g=b.dataset.g;PD.grupos=PD.grupos.includes(g)?PD.grupos.filter(x=>x!==g):[...PD.grupos,g];pRe();const q=$('#pbody [data-g="'+g+'"]');if(q)q.focus()}
-  else if(a==='addv'){PD.vars.push({id:uid(),nome:'Nova escolha',preco:0});pRe();const i=$$('#pbody input[data-f="vnome"]'),u=i[i.length-1];u.focus();u.select()}
   else if(a==='delv'){const vid=b.closest('.vr').dataset.v,v=PD.vars.find(x=>x.id===vid);if(await confirma('Remover a escolha “'+v.nome+'”?')){PD.vars=PD.vars.filter(x=>x.id!==vid);pRe()}}
   else if(a==='del'&&await confirma('Remover “'+PD.nome+'” do estoque?')){const id=PD.id;db.menu=db.menu.filter(x=>x.id!==id);cart=cart.filter(l=>l.menuId!==id);save();PS=J(PD);$('#pdlg').close()}};
 $('#psave').onclick=()=>{if(!PD||!pDirty())return;
