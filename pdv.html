@@ -74,6 +74,7 @@ button:disabled{opacity:.4;cursor:default}
 .req{color:var(--bad);font-weight:600;font-size:.78rem}
 .lnk{font-size:.8rem;background:none;border:0;color:var(--g);cursor:pointer;padding:0;flex:none}.lnk:hover{text-decoration:underline}
 .pager{display:flex;justify-content:center;align-items:center;gap:12px;color:var(--mut);font-size:.82rem;margin-top:14px}
+#mpager{display:grid;grid-template-columns:1fr auto 1fr}#mpager .pgn{display:flex;align-items:center;gap:12px}#mpager .psz{justify-self:end;display:flex;align-items:center;gap:6px;font-size:.76rem}#mpager .psz select{width:auto;padding:4px 8px;font-size:.78rem}
 .cnt{font-size:.72rem;min-width:22px;text-align:center;padding:1px 7px;border-radius:99px;background:var(--bg);border:1px solid var(--line);color:var(--mut);font-weight:600}
 .total{display:flex;justify-content:space-between;align-items:center;font-weight:650}
 /* pedidos */
@@ -644,11 +645,10 @@ function renderPicker(){
   const ord=m=>{const i=db.cats.findIndex(c=>c.id===m.cat);return i<0?999:i};
   const q=psq.trim().toLowerCase();
   const l=db.menu.filter(m=>catOn(m)&&(catSel==='todos'||(catSel==='sem'?semCat(m):m.cat===catSel))&&(!q||m.nome.toLowerCase().includes(q))).sort((a,b)=>ord(a)-ord(b));
-  const np=Math.max(1,Math.ceil(l.length/PP));if(pg>=np)pg=np-1;if(pg<0)pg=0;
   const btn=m=>{const off=m.disp===false,cn=(db.cats.find(c=>c.id===m.cat)||{}).nome||'Sem categoria';
     return `<button class="prod${off?' off':''}" data-id="${m.id}"${off?' disabled':''}>${m.imagem?`<img class="pth" src="${esc(m.imagem)}" alt="" loading="lazy">`:`<span class="pth">${esc((m.nome||'?')[0].toUpperCase())}</span>`}<span class="pbx"><span class="pn">${esc(m.nome)}</span><span class="pc">${esc(cn)}</span><span class="pf"><b class="pr">${off?'Indisponível':precoLabel(m)}</b><span class="add">${I('plus')}</span></span></span></button>`};
-  $('#picker').innerHTML=l.length?l.slice(pg*PP,pg*PP+PP).map(btn).join(''):`<div class="vazio">${db.menu.length?'Nenhum produto encontrado.':'Cadastre produtos na aba Estoque.'}</div>`;
-  $('#pager').innerHTML=np>1?`<button class="b" data-p="-1"${pg?'':' disabled'}>Anterior</button><span>Página ${pg+1} de ${np}</span><button class="b" data-p="1"${pg<np-1?'':' disabled'}>Próxima</button>`:'';
+  $('#picker').innerHTML=l.length?l.map(btn).join(''):`<div class="vazio">${db.menu.length?'Nenhum produto encontrado.':'Cadastre produtos na aba Estoque.'}</div>`;
+  $('#pager').innerHTML='';
   renderCart();
 }
 $('#catbar').onclick=e=>{const b=e.target.closest('button');if(b){catSel=b.dataset.c;pg=0;renderPicker()}};
@@ -937,7 +937,7 @@ function renderPF(){
   if(!ops.some(o=>o[0]===pfSel))pfSel='todos';
   $('#pfiltro').innerHTML=ops.map(([v,t])=>`<option value="${v}"${v===pfSel?' selected':''}>${esc(t)}</option>`).join('');
 }
-let mpg=0,pnew='';const PM=15;
+let mpg=0,pnew='';let PM=20;try{const v=+localStorage.getItem('pdv_pm');if([10,20,50].includes(v))PM=v}catch(e){}
 $('#pfiltro').onchange=()=>{pfSel=$('#pfiltro').value;mpg=0;renderMenu()};
 $('#psrch').oninput=()=>{mpg=0;renderMenu()};
 function renderMenu(){
@@ -2289,8 +2289,9 @@ renderMenu=function(){
     const h=cn!==last?`<div class="mc">${esc(cn)}</div>`:'';last=cn;
     return h+`<div class="mr${on?'':' off'}" data-id="${m.id}" data-grp="${esc(m.cat||'sem')}"><span class="mn">${bTh(m.imagem)}<span><span>${esc(m.nome)}</span>${m.desc?`<small>${esc(m.desc)}</small>`:''}</span></span><span class="mp">${vs.length?`<small>a partir de R$ ${fp(Math.min(...vs.map(v=>v.preco)))}</small>`:'R$ '+fp(m.preco)}</span><span>${bSw(on,'disp','Disponível: '+m.nome)}</span><span class="ops">${bIc('edit','edit','Editar')}${bIc('dup','copy','Duplicar')}${bIc('del','trash','Remover')}</span><span class="pos">${bGrip(m.nome)}</span></div>`}).join('')
     :'<div class="vazio">Nenhum produto encontrado. Use “Cadastrar” para criar.</div>';
-  $('#mpager').innerHTML=np>1?`<button class="b" data-p="-1"${mpg?'':' disabled'}>Anterior</button><span>Página ${mpg+1} de ${np}</span><button class="b" data-p="1"${mpg<np-1?'':' disabled'}>Próxima</button>`:'';
+  $('#mpager').innerHTML=`<span></span><span class="pgn">${np>1?`<button class="b" data-p="-1"${mpg?'':' disabled'}>Anterior</button><span>Página ${mpg+1} de ${np}</span><button class="b" data-p="1"${mpg<np-1?'':' disabled'}>Próxima</button>`:''}</span><label class="psz">Itens por página <select id="mpsz" aria-label="Itens por página">${[10,20,50].map(n=>`<option value="${n}"${n===PM?' selected':''}>${n}</option>`).join('')}</select></label>`;
 };
+$('#mpager').onchange=e=>{if(e.target.id!=='mpsz')return;PM=+e.target.value;mpg=0;try{localStorage.setItem('pdv_pm',PM)}catch(x){}renderMenu()};
 $('#medit').onchange=null;
 function dupProd(m){const c=JSON.parse(JSON.stringify(m));c.id=uid();c.nome=m.nome+' (cópia)';c.vars=(c.vars||[]).map(v=>({...v,id:uid()}));db.menu.splice(db.menu.indexOf(m)+1,0,c);save();renderMenu();notif('Produto duplicado ✓')}
 $('#medit').onclick=async e=>{
@@ -2626,12 +2627,12 @@ $('#udlg').innerHTML=`<h2 id="utit"></h2>
   <div class="s2"><label for="ucid">Cidade</label><input id="ucid" autocomplete="off"></div>
   <div class="s3" id="wuobs"><label for="uobs">Observação do cliente</label><input id="uobs" placeholder="Ex.: tocar o interfone"></div>
  </div>
- <div class="usec">Acesso</div>
+ <div id="uacc"><div class="usec">Acesso</div>
  <div class="g3">
   <div class="s2"><label for="usenha">Nova senha <small class="h">(só para garçom, entregador e administrador)</small></label><input id="usenha" type="text" autocomplete="new-password"><small class="h" id="usenhaH"></small></div>
   <div><label for="ufun">Função</label><select id="ufun">${Object.keys(PNOME).map(k=>`<option value="${k}">${PNOME[k]}</option>`).join('')}</select></div>
   <div class="s3"><small class="h" id="ufunH"></small></div>
- </div>
+ </div></div>
  <div class="acoes"><button class="b p" id="usave" type="button">Salvar</button><button class="b" id="ucancel" type="button">Cancelar</button><button class="b d" id="udel" type="button" style="margin-left:auto">Remover</button></div>`;
 $('#udlg').className='wide';
 {const ub=document.createElement('button');ub.className='b';ub.id='ulink';ub.type='button';ub.textContent='Copiar link do entregador';ub.hidden=true;$('#udel').before(ub);
@@ -2639,7 +2640,7 @@ $('#udlg').className='wide';
 
 $('#utel').addEventListener('input',e=>{e.target.value=maskTel(e.target.value)});
 $('#ucep').addEventListener('input',e=>{e.target.value=maskCep(e.target.value)});
-function marcaObrig(){if(typeof uSync==='function')uSync();const on=!!(uedit&&uedit.sel&&tipoPed==='delivery');$$('#udlg label[data-r]').forEach(l=>{l.dataset.req=on?'1':''})}
+function marcaObrig(){if(typeof uSync==='function')uSync();$('#uacc').style.display=(uedit&&uedit.sel)?'none':'';const on=!!(uedit&&uedit.sel&&tipoPed==='delivery');$$('#udlg label[data-r]').forEach(l=>{l.dataset.req=on?'1':''})}
 function textoFun(){const f=$('#ufun').value;$('#ufunH').textContent=FUNH[f]+' Todos podem fazer pedidos normalmente.';
   $('#usenhaH').textContent=(f==='garcom'||f==='caixa')?'Obrigatória ao criar o acesso ou trocar a função (mínimo de 6 caracteres).':f==='entregador'?'Opcional: com e-mail e senha o entregador entra na página de rotas.':'';}
 $('#ufun').onchange=textoFun;
