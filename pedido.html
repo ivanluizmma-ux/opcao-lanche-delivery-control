@@ -77,7 +77,6 @@ dialog[open]{display:flex;flex-direction:column;animation:up .22s ease-out}dialo
 .opt.v{cursor:pointer}.rd{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none}.opt.on .rd{border-color:var(--pri);background:radial-gradient(var(--pri) 45%,transparent 50%)}
 .st{display:flex;align-items:center;gap:10px}.st button{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--line);background:var(--bg);font-size:1.1rem;cursor:pointer}.st b{min-width:20px;text-align:center}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.seg button{border:1.5px solid var(--line);background:var(--bg);border-radius:14px;padding:11px;font-weight:700;cursor:pointer}.seg button.on{border-color:var(--pri);background:color-mix(in srgb,var(--pri) 16%,var(--bg))}
-.pags{display:flex;flex-wrap:wrap;gap:8px}.pags button{border:1.5px solid var(--line);background:var(--bg);border-radius:99px;padding:8px 16px;font-weight:600;cursor:pointer}.pags button.on{border-color:var(--pri);background:color-mix(in srgb,var(--pri) 16%,var(--bg))}
 .geo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;padding:11px 13px;border:1.5px dashed var(--line);border-radius:14px}.geo small{color:var(--mut);flex-basis:100%}.geo.ok{border-style:solid;border-color:var(--ok);color:var(--ok);font-weight:600}
 .sum{display:flex;justify-content:space-between;padding:4px 0;color:var(--mut)}.sum.t{color:var(--ink);font-weight:800;font-size:1.15rem;border-top:1px solid var(--line);margin-top:8px;padding-top:12px}.sum.t b{color:var(--price)}
 .err{color:var(--bad);font-size:.88rem;font-weight:600;margin:10px 0 0;min-height:1.2em}
@@ -209,7 +208,7 @@ const uid=()=>crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxx
 let ckIdem=null;
 const brl=n=>(+n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const I=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
-let D={cats:[],prod:[],grp:[],bai:[],cfg:{}},cart=[],catSel='todos',od=null,tipo='delivery',pag='Dinheiro',geo=null,tm=null,TR=null;
+let D={cats:[],prod:[],grp:[],bai:[],cfg:{}},cart=[],catSel='todos',od=null,tipo='delivery',pag='',geo=null,tm=null,TR=null;
 const aberta=()=>![false,'false'].includes(D.cfg.loja_aberta)&&![false,'false'].includes(D.cfg.caixa_aberto);
 let tt;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),1400)}
 const zapNum=()=>{let t=String(D.cfg.whatsapp||'').replace(/\D/g,'');if(t&&t.length<=11)t='55'+t;return t};
@@ -310,7 +309,7 @@ function desenhaCk(msg){
    <label for="fb">Bairro</label><select id="fb"><option value="">Escolha o bairro</option>${D.bai.map(b=>`<option value="${b.id}"${fbv===b.id?' selected':''}>${esc(b.nome)} · entrega ${brl(b.taxa)}</option>`).join('')}</select>
    <label for="fr">Ponto de referência (opcional)</label><input id="fr" value="${val('fr')}">
    <div class="geo${geo?' ok':''}">${geo?`${I('chk')}<span>Localização anexada (±${Math.round(geo.acc||0)} m)</span><button class="b" data-geo="x" style="padding:6px 12px">Remover</button>`:`<button class="b" data-geo="get">${I('pin')}Compartilhar minha localização</button><span style="color:var(--mut);font-size:.82rem">opcional</span><small>Ajuda o entregador a achar você no mapa, principalmente quando o endereço escrito não aparece direito.</small>`}</div>`:''}
-   <label>Pagamento ${tipo==='delivery'?'na entrega':'na retirada'}</label><div class="pags">${['Dinheiro','Pix','Débito','Crédito'].map(p=>`<button class="${pag===p?'on':''}" data-pg="${p}">${p}</button>`).join('')}</div>
+   <label for="fpag">Pagamento ${tipo==='delivery'?'na entrega':'na retirada'}</label><select id="fpag"><option value="">Selecione a forma de pagamento</option>${['Dinheiro','Pix','Débito','Crédito'].map(p=>`<option value="${p}"${pag===p?' selected':''}>${p}</option>`).join('')}</select>
    ${pag==='Dinheiro'?`<label for="ftroco">Troco para quanto? (opcional)</label><input id="ftroco" inputmode="decimal" value="${val('ftroco')}">`:''}
    ${pag==='Pix'&&D.cfg.pix?'<div class="aviso" style="margin-top:10px">A chave Pix aparece na confirmação do pedido.</div>':''}
    <label for="fobs">Observações do pedido (opcional)</label><textarea id="fobs" rows="2">${val('fobs')}</textarea>
@@ -319,11 +318,11 @@ function desenhaCk(msg){
    <div class="df"><button class="b" data-x>Voltar</button><button class="b p" data-send ${aberta()&&cart.length?'':'disabled'}>${aberta()?'Enviar pedido':'Loja fechada'}</button></div>`;
 }
 $('#openCart').onclick=$('#cartBtn').onclick=()=>{if(!cart.length){window.scrollTo({top:$('#menu').offsetTop-70,behavior:'smooth'});return}desenhaCk();$('#ckdlg').showModal()};
-$('#ckdlg').onchange=e=>{if(e.target.id==='fb')desenhaCk()};
+$('#ckdlg').onchange=e=>{if(e.target.id==='fb')desenhaCk();else if(e.target.id==='fpag'){ckIdem=null;pag=e.target.value;desenhaCk()}};
 $('#ckdlg').onclick=async e=>{
-  const s=e.target.closest('[data-i]'),t=e.target.closest('[data-t]'),g=e.target.closest('[data-pg]'),gg=e.target.closest('[data-geo]');
+  const s=e.target.closest('[data-i]'),t=e.target.closest('[data-t]'),gg=e.target.closest('[data-geo]');
   if(s){ckIdem=null;const l=cart[+s.dataset.i];l.qtd+= +s.dataset.d;if(l.qtd<1)cart.splice(+s.dataset.i,1);render();if(!cart.length){$('#ckdlg').close();return}desenhaCk();return}
-  if(t){ckIdem=null;tipo=t.dataset.t;desenhaCk();return}if(g){ckIdem=null;pag=g.dataset.pg;desenhaCk();return}
+  if(t){ckIdem=null;tipo=t.dataset.t;desenhaCk();return}
   if(gg){
     if(gg.dataset.geo==='x'){geo=null;desenhaCk();return}
     if(!navigator.geolocation){desenhaCk('Este aparelho não oferece localização.');return}
@@ -337,6 +336,7 @@ $('#ckdlg').onclick=async e=>{
     const end=del?$('#fe').value.trim():'',bai=del?$('#fb').value:'';
     if(nome.length<2)return desenhaCk('Informe seu nome.');if(tel.length<10)return desenhaCk('Informe um telefone com DDD.');
     if(del&&end.length<4)return desenhaCk('Informe o endereço de entrega.');if(del&&!bai)return desenhaCk('Escolha o bairro.');
+    if(!pag)return desenhaCk('Escolha a forma de pagamento.');
     if(+D.cfg.pedido_minimo>0&&subtotal()<+D.cfg.pedido_minimo)return desenhaCk('Pedido mínimo: '+brl(D.cfg.pedido_minimo)+'.');
     const trocoVal=pag==='Dinheiro'?parseFloat(String($('#ftroco')?$('#ftroco').value:'').replace(/\./g,'').replace(',','.'))||0:0;
     if(pag==='Dinheiro'&&trocoVal>0&&trocoVal<subtotal()+taxa(bai))return desenhaCk('O troco informado deve ser maior ou igual ao total do pedido.');
@@ -350,7 +350,7 @@ $('#ckdlg').onclick=async e=>{
     if(error||!data||!data.id){desenhaCk((error&&error.message)||'Não foi possível enviar. Tente de novo.');return}
     ckIdem=null;
     sv('ol_cli',{nome,tel:$('#ft').value.trim(),end,bai});sv('ol_ult',{id:data.id,num:data.num,t:Date.now()});
-    cart=[];geo=null;$('#ckdlg').close();abreTrack(data.id);
+    cart=[];pag='';geo=null;$('#ckdlg').close();abreTrack(data.id);
   }
 };
 

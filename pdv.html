@@ -431,8 +431,7 @@ label[data-req="1"]::after{content:" *";color:var(--bad)}
         <div id="cart"></div>
         <div style="margin-top:10px"><label for="obs">Observações</label><textarea id="obs" rows="2" placeholder="Ex.: sem cebola, tocar o interfone"></textarea></div>
         <div id="wpag"><h3 id="paglbl">Pagamento</h3>
-        <select id="pag" hidden aria-labelledby="paglbl"><option>Dinheiro</option><option>Pix</option><option>Débito</option><option>Crédito</option><option>QR Code</option></select>
-        <div id="pagchips" class="chips" role="group" aria-labelledby="paglbl" style="margin:0 0 8px"></div>
+        <select id="pag" aria-labelledby="paglbl" style="margin:0 0 8px"><option value="">Selecione a forma de pagamento</option><option value="Dinheiro">Dinheiro</option><option value="Pix">Pix</option><option value="Débito">Débito</option><option value="Crédito">Crédito</option><option value="QR Code">QR Code</option></select>
         <div id="trocoBox" hidden><label for="troco">Troco para (R$)</label><input id="troco" inputmode="decimal"></div></div>
       </div>
       <div class="cf">
@@ -588,6 +587,45 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const TZ='America/Manaus';
 const brl=n=>(+n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const num=v=>{const n=parseFloat(String(v).replace(/\./g,'').replace(',','.'));return isNaN(n)?0:n};
+function maskMoeda(el){
+  if(!el||el.dataset.mk)return;el.dataset.mk='1';
+  const fmt=v=>{const n=num(v);return(n>=0?n:0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})};
+  const sep=s=>s.replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+  el.value=fmt(el.value);
+  el.addEventListener('keydown',e=>{
+    if(e.key===','||e.key==='.'){e.preventDefault();const k=el.value.indexOf(',');if(k>=0)el.setSelectionRange(k+1,el.value.length)}
+  });
+  el.addEventListener('input',e=>{
+    const raw=el.value,pos=el.selectionStart??raw.length,before=raw.slice(0,pos);
+    if((e.data===','||e.data==='.')&&raw.indexOf(',')!==raw.lastIndexOf(',')){
+      const first=raw.indexOf(','),last=raw.lastIndexOf(',');
+      const clean=(pos<=first+1)?raw.slice(0,Math.max(0,pos-1))+raw.slice(pos):raw.slice(0,last)+raw.slice(last+1);
+      el.value=fmt(clean);const k=el.value.indexOf(',');el.setSelectionRange(k+1,el.value.length);return;
+    }
+    if((e.data===','||e.data==='.')&&!raw.includes(',')){el.value='0,00';el.setSelectionRange(2,4);return}
+    if(!raw.replace(/\D/g,'')){el.value='0,00';el.setSelectionRange(0,1);return}
+    const cIdx=raw.indexOf(','),hasC=cIdx>=0;
+    if(hasC&&pos>cIdx){
+      const intP=(raw.slice(0,cIdx).replace(/\D/g,'').replace(/^0+(?=\d)/,''))||'0';
+      const decT=raw.slice(cIdx+1).replace(/\D/g,''),dec=(decT+'00').slice(0,2);
+      const fInt=sep(intP),decB=raw.slice(cIdx+1,pos).replace(/\D/g,'').length;
+      el.value=fInt+','+dec;const np=Math.min(el.value.length,fInt.length+1+Math.min(2,decB));
+      el.setSelectionRange(np,np);return;
+    }
+    let intRaw,decPart='00';
+    if(hasC){intRaw=raw.slice(0,cIdx).replace(/\D/g,'');decPart=(raw.slice(cIdx+1).replace(/\D/g,'')+'00').slice(0,2)}
+    else if(e.inputType&&e.inputType.startsWith('delete')&&raw.length>=2){intRaw=raw.slice(0,Math.max(0,raw.length-2)).replace(/\D/g,'');decPart=raw.slice(-2).replace(/\D/g,'').padEnd(2,'0')}
+    else intRaw=raw.replace(/\D/g,'');
+    const digitsB=before.replace(/\D/g,'').length,cleanInt=intRaw.replace(/^0+(?=\d)/,'')||'0';
+    const rem=intRaw.length-cleanInt.length,tDig=cleanInt==='0'?(intRaw.length>1?1:digitsB):Math.max(0,digitsB-rem);
+    const fInt=sep(cleanInt);el.value=fInt+','+decPart;
+    let dSeen=0,np=0;
+    for(let i=0;i<fInt.length;i++){if(dSeen>=tDig)break;if(/\d/.test(fInt[i]))dSeen++;np=i+1}
+    if(tDig===0&&cleanInt==='0'&&digitsB>0)np=1;
+    el.setSelectionRange(np,np);
+  });
+  el.addEventListener('blur',()=>{el.value=fmt(el.value)});
+}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeUrl=u=>{const s=String(u||'').trim();if(!s||!/^(https?:|data:image\/)/i.test(s))return '';return s.replace(/['"()\\\r\n]/g,'')};
 const diaISO=iso=>new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(iso));
@@ -692,8 +730,6 @@ function renderPicker(){
 $('#catbar').onclick=e=>{const b=e.target.closest('button');if(b){catSel=b.dataset.c;pg=0;renderPicker()}};
 $('#pager').onclick=e=>{const b=e.target.closest('button');if(b){pg+=+b.dataset.p;renderPicker()}};
 $('#psearch').oninput=e=>{psq=e.target.value;pg=0;renderPicker()};
-function syncPag(){const v=$('#pag').value;$('#pagchips').innerHTML=['Dinheiro','Pix','Débito','Crédito','QR Code'].map(p=>`<button type="button" class="chip${p===v?' on':''}" aria-pressed="${p===v}" data-p="${p}">${p}</button>`).join('')}
-$('#pagchips').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#pag').value=b.dataset.p;$('#pag').dispatchEvent(new Event('change',{bubbles:true}));syncPag()};
 function renderCart(){
   cart=cart.filter(l=>l.fix||db.menu.some(m=>m.id===l.menuId));
   $('#cart').innerHTML=cart.length?cart.map(l=>{
@@ -715,7 +751,7 @@ function resumoCli(){
     const p=[e,b,tx?'Entrega '+brl(tx):''].filter(Boolean);if(p.length)h+='<br><small>'+p.map(esc).join(' · ')+'</small>'}
   $('#cinfoTxt').innerHTML=h;
 }
-function atualizaTotal(){syncPag();resumoCli();
+function atualizaTotal(){resumoCli();
   const t=cart.reduce((s,l)=>{if(l.fix)return s+l.fix.preco*l.qtd;const m=db.menu.find(x=>x.id===l.menuId);return m?s+linhaUnit(l,m)*l.qtd:s},0);
   $('#tot').textContent=brl(Math.max(0,t+num($('#taxa').value)+num($('#acres').value)-num($('#desc').value)));
 }
@@ -785,7 +821,7 @@ $('#optdlg').onclick=e=>{
   }
   renderOpc();
 };
-let ultPag='Dinheiro';
+let ultPag='';
 $('#pag').onchange=()=>{const v=$('#pag').value,tc=db.cfg.taxaCred==null?1:db.cfg.taxaCred;
   $('#trocoBox').hidden=v!=='Dinheiro';
   if(v==='Crédito'&&ultPag!=='Crédito'&&!num($('#acres').value))$('#acres').value=String(tc).replace('.',',');
@@ -795,7 +831,7 @@ $('#acres').oninput=$('#desc').oninput=atualizaTotal;
 function limpaForm(){
   fimEdicao();
   cart=[];['cli','tel','end','bai','obs','troco','acres','desc'].forEach(i=>$('#'+i).value='');
-  $('#taxa').value='0';$('#pag').selectedIndex=0;ultPag='Dinheiro';$('#trocoBox').hidden=true;setTipo('delivery');renderPicker();
+  $('#taxa').value='0';$('#pag').value='';ultPag='';$('#trocoBox').hidden=true;setTipo('delivery');renderPicker();
 }
 $('#limpar').onclick=()=>{const e=editId;limpaForm();if(e)tab('pedidos')};
 $('#salvar').onclick=async()=>{
@@ -811,6 +847,7 @@ $('#salvar').onclick=async()=>{
   if(num($('#desc').value)>0&&!await pedePin('desconto'))return;
   if(tipoPed==='mesa')return lancaMesa(itens);
   if(!$('#cli').value.trim()&&!$('#tel').value.trim()){aviso('Informe o nome ou o telefone do cliente.');$('#cli').focus();return}
+  if(!$('#pag').value){aviso('Escolha a forma de pagamento.');$('#pag').focus();return}
   if(editId)return salvaEdicao(itens);
   const sbBtn=$('#salvar');if(sbBtn.disabled)return;
   sbBtn.disabled=true;
@@ -818,7 +855,7 @@ $('#salvar').onclick=async()=>{
     db.orders.push({id:uid(),num:0,origem:'pdv',criado:new Date().toISOString(),status:0,itens,
       tipo:tipoPed,cliente:$('#cli').value.trim(),tel:$('#tel').value.trim(),end:$('#end').value.trim(),
       bairro:(db.bairros.find(x=>x.id===$('#bai').value)||{}).nome||'',
-      taxa:num($('#taxa').value),pag:$('#pag').value,troco:num($('#troco').value),acres:num($('#acres').value),desc:num($('#desc').value),obs:$('#obs').value.trim(),
+      taxa:num($('#taxa').value),pag:$('#pag').value,troco:$('#pag').value==='Dinheiro'?num($('#troco').value):0,acres:num($('#acres').value),desc:num($('#desc').value),obs:$('#obs').value.trim(),
       criadoPor:CUR_USER.id||'',criadoPorNome:CUR_USER.nome||'',idemKey:uid()});
     const novo=db.orders[db.orders.length-1];
     try{await cloudNum(novo)}catch(e){db.orders.pop();aviso('Não consegui salvar o pedido na nuvem: '+(e.message||e)+'. Confira a internet e tente de novo.');return}
@@ -1833,7 +1870,7 @@ async function lancaMesa(){
     }
   }catch(e){aviso('Não consegui lançar na mesa: '+(e.message||e))}
 }
-let mp={pag:'Dinheiro',serv:true,desc:0};
+let mp={pag:'',serv:true,desc:0};
 function abreMesa(id,pagar){
   const m=db.mesas.find(x=>x.id===id);if(!m)return;
   const o=abertaDe(id),d=$('#mesadlg'),sub=o?o.itens.reduce((s,i)=>s+i.preco*i.qtd,0):0;
@@ -1841,7 +1878,7 @@ function abreMesa(id,pagar){
   let corpo,pe;
   if(pagar&&o){
     const serv=mp.serv?Math.round(sub*(db.cfg.servico??10))/100:0,tot=Math.max(0,sub+serv-mp.desc);
-    corpo=`<div class="chips" id="mpag" style="margin-top:0">${['Dinheiro','Pix','Débito','Crédito'].map(p=>`<button type="button" class="chip${mp.pag===p?' on':''}" data-p="${p}">${p}</button>`).join('')}</div>
+    corpo=`<label for="mpag">Forma de pagamento</label><select id="mpag"><option value="">Selecione a forma de pagamento</option>${['Dinheiro','Pix','Débito','Crédito','QR Code'].map(p=>`<option value="${p}"${mp.pag===p?' selected':''}>${p}</option>`).join('')}</select>
       <label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--ink)"><input type="checkbox" id="mserv"${mp.serv?' checked':''}> Taxa de serviço ${db.cfg.servico??10}% (${brl(serv)})</label>
       <div style="margin-top:10px"><label for="mdesc">Desconto (R$)</label><input id="mdesc" inputmode="decimal" value="${mp.desc||''}"></div>
       <div class="otot"><div><span>Consumo</span><span>${brl(sub)}</span></div><div class="t"><span>Total a receber</span><span>${brl(tot)}</span></div></div>`;
@@ -1852,7 +1889,6 @@ function abreMesa(id,pagar){
   }
   d.innerHTML=`<div class="od-h"><h2 style="margin:0">Mesa ${esc(m.numero)}</h2><small class="st">${m.status==='livre'?'Livre':m.status==='conta'?'Conta pedida':'Ocupada'}</small></div><div class="od-b">${corpo}</div><div class="od-f">${pe}</div>`;
   d.onclick=async e=>{
-    const p=e.target.closest('[data-p]');if(p){mp.pag=p.dataset.p;abreMesa(id,true);return}
     const rm=e.target.closest('[data-rm]');
     if(rm){const ix=+rm.dataset.rm,it=o&&o.itens[ix];if(!it||!await confirma('Remover este item da mesa?'))return;
       const{error}=await sb.rpc('pdv_mesa_remover_item',{p_pedido:o.id,p_idx:ix,p_item_id:it.id||null,p_enfileirar:true});if(error){aviso('Não consegui remover: '+error.message);return}
@@ -1861,9 +1897,10 @@ function abreMesa(id,pagar){
     if(a==='fechar'){d.close()}
     else if(a==='lancar'){d.close();setTipo('mesa');$('#cmesa').value=id;tab('novo')}
     else if(a==='conta'){m.status='conta';save();renderMesas();imprimirPedido(Object.assign({},o,{rot:'CONTA',mesaNum:m.numero}),false).catch(x=>aviso('Não imprimiu: '+(x.message||x)));abreMesa(id)}
-    else if(a==='pagar'){mp={pag:'Dinheiro',serv:true,desc:0};abreMesa(id,true)}
+    else if(a==='pagar'){mp={pag:'',serv:true,desc:0};abreMesa(id,true)}
     else if(a==='voltar'){abreMesa(id)}
     else if(a==='ok'){
+      if(!mp.pag){aviso('Escolha a forma de pagamento.');const s=$('#mpag');if(s)s.focus();return}
       b.disabled=true;
       try{
         const r=await sb.from('pdv_pedidos').select('*').eq('id',o.id).single();
@@ -1882,7 +1919,7 @@ function abreMesa(id,pagar){
     else if(a==='liberar'){m.status='livre';save();d.close();renderMesas()}
     else if(a==='excluir'){if(await confirma('Excluir a mesa '+m.numero+'?')){db.mesas=db.mesas.filter(x=>x!==m);save();d.close();renderMesas()}}
   };
-  d.onchange=e=>{if(e.target.id==='mserv'){mp.serv=e.target.checked;abreMesa(id,true)}else if(e.target.id==='mdesc'){mp.desc=num(e.target.value);abreMesa(id,true)}};
+  d.onchange=e=>{if(e.target.id==='mpag'){mp.pag=e.target.value}else if(e.target.id==='mserv'){mp.serv=e.target.checked;abreMesa(id,true)}else if(e.target.id==='mdesc'){mp.desc=num(e.target.value);abreMesa(id,true)}};
   if(!d.open)d.showModal();
 }
 
@@ -2002,7 +2039,7 @@ async function iniciaEdicao(o){
   setTipo(o.tipo);editId=o.id;editWasRota=wasRota;tab('novo');cart=o.itens.map(linhaDe);
   const b=db.bairros.find(x=>x.nome===o.bairro),f=v=>v?String(v).replace('.',','):'';
   $('#cli').value=o.cliente||'';$('#tel').value=o.tel||'';$('#end').value=o.end||'';$('#bai').value=b?b.id:'';
-  $('#taxa').value=f(o.taxa)||'0';$('#obs').value=o.obs||'';$('#pag').value=o.pag||'Dinheiro';ultPag=$('#pag').value;$('#trocoBox').hidden=ultPag!=='Dinheiro';
+  $('#taxa').value=f(o.taxa)||'0';$('#obs').value=o.obs||'';$('#pag').value=o.pag||'';ultPag=$('#pag').value;$('#trocoBox').hidden=ultPag!=='Dinheiro';
   $('#troco').value=f(o.troco);$('#acres').value=f(o.acres);$('#desc').value=f(o.desc);
   $('#editBanner').hidden=false;$('#editTxt').textContent='Editando o pedido #'+o.num;$('#tipo').hidden=true;$('#limpar').textContent='Cancelar edição';$('#salvar').textContent='Salvar alterações';
   renderCart();
@@ -2105,8 +2142,9 @@ async function renderCaixa(){
   try{
     if(!CX){
       const h=await sb.from('pdv_caixas').select('*').eq('status','fechado').order('fechado_em',{ascending:false}).limit(8);
-      el.innerHTML=`<div class="box"><h2>Caixa fechado</h2><p class="h">Abra o caixa para começar a receber pedidos.</p><div class="g"><div><label for="cx_v">Valor em caixa (troco inicial, R$)</label><input id="cx_v" inputmode="decimal" placeholder="0,00"></div><div><label for="cx_n">Quem está abrindo</label><input id="cx_n" value="${esc((()=>{try{return localStorage.getItem('cx_op')||''}catch(e){return ''}})())}" placeholder="Nome"></div></div><div class="acoes"><button class="b p" data-k="abrir">Abrir caixa</button></div></div>
+      el.innerHTML=`<div class="box"><h2>Caixa fechado</h2><p class="h">Abra o caixa para começar a receber pedidos.</p><div class="g"><div><label for="cx_v">Valor em caixa (troco inicial, R$)</label><input id="cx_v" inputmode="decimal" value="0,00"></div><div><label for="cx_n">Quem está abrindo</label><input id="cx_n" value="${esc((()=>{try{return localStorage.getItem('cx_op')||''}catch(e){return ''}})())}" placeholder="Nome"></div></div><div class="acoes"><button class="b p" data-k="abrir">Abrir caixa</button></div></div>
       <div class="box"><h2>Últimos fechamentos</h2>${(h.data||[]).map(c=>`<div class="item"><span class="n">${fd2(c.aberto_em)} → ${c.fechado_em?fd2(c.fechado_em):''} · ${esc(c.aberto_por||'')}</span><b>${brl(c.resumo&&c.resumo.fat)}</b><button class="b" data-k="ver" data-id="${c.id}">Ver</button></div>`).join('')||'<div class="vazio">Nenhum fechamento ainda.</div>'}</div>`;
+      maskMoeda($('#cx_v'));
       return}
     const R=resumoCx(await ordersCx(CX.id),MOVS,CX);
     el.innerHTML=`<div class="box"><div class="total"><span>Caixa aberto desde ${fd2(CX.aberto_em)} · ${esc(CX.aberto_por||'')}</span><span class="pr">${brl(R.fat)}</span></div><div class="acoes"><button class="b" data-k="mov" data-t="suprimento">Suprimento</button><button class="b" data-k="mov" data-t="sangria">Sangria</button><button class="b" data-k="mov" data-t="despesa">Despesa</button><button class="b p" data-k="fechar">Fechar caixa</button></div></div>
@@ -2392,13 +2430,13 @@ function dlgAbertura(){
   <div class="cxtab"><span>Caixa</span></div>
   <label class="cxopt"><input type="radio" checked disabled> <b>Abrir um novo caixa</b></label>
   <label for="ca_v">Valor em dinheiro para suprimento de abertura</label>
-  <div class="rs"><span>R$</span><input id="ca_v" inputmode="decimal" value="0"></div>
+  <div class="rs"><span>R$</span><input id="ca_v" inputmode="decimal" value="0,00"></div>
   <label for="ca_o">Observações <small class="h">(Opcional)</small></label>
   <textarea id="ca_o" rows="3" placeholder="Informe aqui as observações que achar necessário..."></textarea>
   <div class="h" style="margin-top:10px"><b>Opções</b></div>
   <label class="tg"><input type="checkbox" id="ca_l" checked> Abrir também a loja junto do caixa</label>
   <div class="acoes" style="justify-content:flex-end"><button type="button" class="b" data-x>Cancelar</button><button type="button" class="b p" id="ca_ok">Continuar</button></div>`;
-  d.showModal();$('#ca_v').focus();$('#ca_v').select();
+  d.showModal();maskMoeda($('#ca_v'));$('#ca_v').focus();$('#ca_v').select();
 }
 async function operador(){try{const r=await sb.auth.getSession(),u=r.data&&r.data.session&&r.data.session.user,p=u&&CONTAS.find(x=>x.user_id===u.id);return(p&&p.nome)||(u&&u.email&&u.email.split('@')[0])||localStorage.getItem('cx_op')||'Caixa'}catch(e){return 'Caixa'}}
 $('#cxabre').addEventListener('click',async e=>{
