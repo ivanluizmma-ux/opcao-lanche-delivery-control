@@ -7,9 +7,9 @@
 <link rel="manifest" href="site.webmanifest">
 <meta name="theme-color" content="#14202b">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('opcao_tema')||'light'}catch(e){document.documentElement.dataset.theme='light'}</script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
 <style>
 :root{--bg:#eef1f4;--ink:#14202b;--mut:#5b6b79;--line:#d5dce2;--pan:#fff;--ac:#0f766e;--hd:#14202b;--inv:#fff;--sel:#e6f4f1;--det:#f8fafb;--warnb:#fef3c7;--warnl:#f59e0b;--pendb:#fee2e2;--pendl:#f87171;--bad:#b91c1c;--acink:#fff}
 [data-theme=dark]{--bg:#0D0F0E;--ink:#F1F5F2;--mut:#929D96;--line:#252E29;--pan:#171D1A;--ac:#00C875;--hd:#111714;--inv:#0D0F0E;--sel:#12261c;--det:#141a17;--warnb:#3a2f0b;--warnl:#a16207;--pendb:#3a1416;--pendl:#b91c1c;--bad:#F87171;--acink:#04130B;color-scheme:dark}
@@ -129,10 +129,9 @@ let LOJA={end:'',lat:-3.1019,lng:-60.0250};
 let BASE=[LOJA.lat,LOJA.lng];
 let S={orders:[],routes:[]};
 let DRIVERS=[];
-const pad=n=>String(n).padStart(2,'0');
-const fmtHora=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const fmtHora=t=>new Date(t).toLocaleTimeString('pt-BR',{timeZone:'America/Manaus',hour:'2-digit',minute:'2-digit'});
 const hora=()=>fmtHora(Date.now());
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 /* ---------- conversão banco <-> app ---------- */
@@ -170,9 +169,9 @@ function geocode(a){
   .then(r=>r.json()).then(j=>j.length?{lat:+j[0].lat,lng:+j[0].lon}:null);
 }
 
-/* ---------- gravação no banco (fila, só envia o que mudou) ---------- */
+/* ---------- gravação no banco (fila, envia só colunas alteradas) ---------- */
 const snap={o:new Map(),r:new Map()};
-const snapAll=()=>{snap.o.clear();snap.r.clear();S.orders.forEach(x=>snap.o.set(x.id,JSON.stringify(orderToDb(x))));S.routes.forEach(x=>snap.r.set(x.id,JSON.stringify(routeToDb(x))))};
+const snapAll=()=>{snap.o.clear();snap.r.clear();S.orders.forEach(x=>snap.o.set(x.id,orderToDb(x)));S.routes.forEach(x=>snap.r.set(x.id,routeToDb(x)))};
 let busy=0,needReload=false,pushChain=Promise.resolve(),reloadFn=()=>{};
 function queue(fn){
  busy++;
@@ -180,17 +179,28 @@ function queue(fn){
   .finally(()=>{busy--;if(!busy&&needReload){needReload=false;reloadFn()}});
 }
 async function push(){
- const rr=S.routes.map(routeToDb).filter(x=>snap.r.get(x.id)!==JSON.stringify(x));
- const oo=S.orders.map(orderToDb).filter(x=>snap.o.get(x.id)!==JSON.stringify(x));
- if(rr.length){const {error}=await sb.from('routes').upsert(rr);if(error)throw error;rr.forEach(x=>snap.r.set(x.id,JSON.stringify(x)))}
- if(oo.length){const {error}=await sb.from('orders').upsert(oo);if(error)throw error;oo.forEach(x=>snap.o.set(x.id,JSON.stringify(x)))}
+ const diff=(cur,old)=>{if(!old)return null;const p={};for(const k in cur)if(JSON.stringify(cur[k])!==JSON.stringify(old[k]))p[k]=cur[k];return Object.keys(p).length?p:null};
+ const rIns=[];
+ for(const r of S.routes.map(routeToDb)){
+  const old=snap.r.get(r.id);
+  if(!old)rIns.push(r);
+  else{const p=diff(r,old);if(p){const{error}=await sb.from('routes').update(p).eq('id',r.id);if(error)throw error;snap.r.set(r.id,r)}}
+ }
+ if(rIns.length){const{error}=await sb.from('routes').insert(rIns);if(error)throw error;rIns.forEach(x=>snap.r.set(x.id,x))}
+ const oIns=[];
+ for(const o of S.orders.map(orderToDb)){
+  const old=snap.o.get(o.id);
+  if(!old)oIns.push(o);
+  else{const p=diff(o,old);if(p){const{error}=await sb.from('orders').update(p).eq('id',o.id);if(error)throw error;snap.o.set(o.id,o)}}
+ }
+ if(oIns.length){const{error}=await sb.from('orders').insert(oIns);if(error)throw error;oIns.forEach(x=>snap.o.set(x.id,x))}
 }
 const save=()=>{S.routes.forEach(syncRoute);queue(push)};
 function saveLoja(){BASE=[LOJA.lat,LOJA.lng];queue(async()=>{const {error}=await sb.from('loja').upsert({id:1,endereco:LOJA.end||null,lat:LOJA.lat,lng:LOJA.lng});if(error)throw error})}
 
 /* ================= ADMIN ================= */
 {
- let tab='pedidos',q='',fil='',act=null,fixing=null,map,mk,rl,lojaMk,settingLoja=false,showCanc=false,subscribed=false,reloading=false;
+ let tab='pedidos',q='',fil='',act=null,fixing=null,map,mk,rl,lojaMk,settingLoja=false,showCanc=false,subscribed=false,reloading=false,rtCh=null,rtPoll=null,visBound=false;
  const sel=new Set(),editing=new Set();
  const activeDrivers=(keep)=>DRIVERS.filter(d=>d.ativo||d.id===keep);
  const drvName=id=>(DRIVERS.find(d=>d.id===id)||{}).nome||'';
@@ -201,9 +211,9 @@ function saveLoja(){BASE=[LOJA.lat,LOJA.lng];queue(async()=>{const {error}=await
  async function loadAll(){
   const d1=new Date(Date.now()-24*3600e3).toISOString(),d3=new Date(Date.now()-3*24*3600e3).toISOString();
   const [o,r,d,l]=await Promise.all([
-   sb.from('orders').select('*').or('status.neq.finalizado,updated_at.gte.'+d1).limit(2000),
+   sb.from('orders').select('*').or('status.neq.finalizado,updated_at.gte.'+d1).order('created_at',{ascending:false}).limit(2000),
    sb.from('routes').select('*').or('status.in.(rascunho,confirmada,andamento),updated_at.gte.'+d3).order('created_at').limit(500),
-   sb.from('drivers').select('*').order('created_at'),
+   sb.from('drivers').select('id,nome,tel,ativo').order('created_at'),
    sb.from('loja').select('*').eq('id',1).maybeSingle()]);
   for(const x of [o,r,d,l])if(x.error)throw x.error;
   if(!l.data)throw new Error('Este usuário não tem permissão de administrador.');
@@ -216,14 +226,24 @@ function saveLoja(){BASE=[LOJA.lat,LOJA.lng];queue(async()=>{const {error}=await
  async function reload(){
   if(busy>0){needReload=true;return}
   if(reloading||!map)return;reloading=true;
-  try{await loadAll();if(lojaMk)lojaMk.setLatLng(BASE);render()}catch(e){}finally{reloading=false}
+  try{await loadAll();if(lojaMk)lojaMk.setLatLng(BASE);render()}
+  catch(e){if(/jwt|expired|401|not.*authenticated/i.test((e&&(e.message||e.code||e.status))||'')){unsubscribeRealtime();sb.auth.signOut().catch(()=>{});showLogin('Sessão expirada. Entre novamente.')}}
+  finally{reloading=false}
  }
  reloadFn=reload;
+ function unsubscribeRealtime(){
+  subscribed=false;
+  if(rtCh){try{sb.removeChannel(rtCh)}catch(e){}rtCh=null}
+  if(rtPoll){clearInterval(rtPoll);rtPoll=null}
+ }
  function subscribeRealtime(){
   if(subscribed)return;subscribed=true;let t;
-  sb.channel('olc-admin').on('postgres_changes',{event:'*',schema:'public'},()=>{clearTimeout(t);t=setTimeout(reload,400)}).subscribe();
-  setInterval(()=>{if(!document.hidden)reload()},30000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)reload()});
+  const sched=()=>{clearTimeout(t);t=setTimeout(reload,400)};
+  rtCh=sb.channel('olc-admin');
+  ['orders','routes','drivers','loja'].forEach(tb=>rtCh.on('postgres_changes',{event:'*',schema:'public',table:tb},sched));
+  rtCh.subscribe(s=>{if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')toast('Conexão em tempo real instável; atualizando periodicamente.',true)});
+  rtPoll=setInterval(()=>{if(!document.hidden)reload()},30000);
+  if(!visBound){visBound=true;document.addEventListener('visibilitychange',()=>{if(!document.hidden&&subscribed)reload()})}
  }
 
  /* ----- login ----- */
@@ -262,7 +282,7 @@ function saveLoja(){BASE=[LOJA.lat,LOJA.lng];queue(async()=>{const {error}=await
   lojaMk.on('dragend',()=>{const q2=lojaMk.getLatLng();LOJA.lat=q2.lat;LOJA.lng=q2.lng;saveLoja();render()});
   document.getElementById('leg').innerHTML=Object.keys(ST).filter(k=>k!=='finalizado').map(k=>`<div><s style="background:${ST[k][1]}"></s>${ST[k][0]}</div>`).join('')+'<div style="color:#5b6b79;margin-top:3px">Finalizados saem do mapa</div>';
   new ResizeObserver(()=>map.invalidateSize()).observe(document.getElementById('mapwrap'));
-  map.on('click',e=>{if(settingLoja){LOJA.lat=e.latlng.lat;LOJA.lng=e.latlng.lng;settingLoja=false;saveLoja();lojaMk.setLatLng(e.latlng);render();return}if(!fixing)return;const o=O(fixing);o.lat=e.latlng.lat;o.lng=e.latlng.lng;o.pend=false;fixing=null;save();render();flash(o)});
+  map.on('click',e=>{if(settingLoja){LOJA.lat=e.latlng.lat;LOJA.lng=e.latlng.lng;settingLoja=false;saveLoja();lojaMk.setLatLng(e.latlng);render();return}if(!fixing)return;const o=O(fixing);fixing=null;if(!o){render();return}o.lat=e.latlng.lat;o.lng=e.latlng.lng;o.pend=false;save();render();flash(o)});
   setTimeout(()=>map.invalidateSize(),200);
  }
  const lojaMsg=m=>{document.getElementById('lojaMsg').textContent=m};
@@ -272,18 +292,18 @@ function saveLoja(){BASE=[LOJA.lat,LOJA.lng];queue(async()=>{const {error}=await
    if(!r)return lojaMsg('Endereço não encontrado. Tente sem o número ou use "Marcar no mapa".');
    LOJA.lat=r.lat;LOJA.lng=r.lng;saveLoja();lojaMk.setLatLng(BASE);map.flyTo(BASE,16);render();lojaMsg('Localização encontrada. Confira o pin e arraste se precisar ajustar.')})
   .catch(()=>lojaMsg('A busca falhou. Use "Marcar no mapa" ou arraste o pin.'))}
- function flash(o){if(o.lat!=null)map.flyTo(pt(o),15)}
- function focus(id){act=id;const o=O(id);if(o.lat!=null&&o.status!=='finalizado')map.flyTo(pt(o),15);render()}
- function toggle(id){const o=O(id);if(!free(o))return focus(id);sel.has(id)?sel.delete(id):sel.add(id);act=id;render()}
+ function flash(o){if(o&&o.lat!=null)map.flyTo(pt(o),15)}
+ function focus(id){act=id;const o=O(id);if(o&&o.lat!=null&&o.status!=='finalizado')map.flyTo(pt(o),15);render()}
+ function toggle(id){const o=O(id);if(!o)return;if(!free(o))return focus(id);sel.has(id)?sel.delete(id):sel.add(id);act=id;render()}
  function render(){
   if(!map)return;
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
   mk.clearLayers();rl.clearLayers();
   /* pedido finalizado não aparece no mapa */
   const onMap=S.orders.filter(o=>o.lat!=null&&o.status!=='finalizado');
-  onMap.forEach(o=>{const c=ST[o.status][1],s=sel.has(o.id);
+  onMap.forEach(o=>{const st=ST[o.status]||['?','#999'],c=st[1],s=sel.has(o.id);
    L.circleMarker(pt(o),{radius:s?12:9,fillColor:c,fillOpacity:1,color:s?'#000':'#fff',weight:s?4:2}).addTo(mk)
-   .bindTooltip('#'+o.num+' '+o.nome+' · '+ST[o.status][0]).on('click',()=>toggle(o.id))});
+   .bindTooltip('#'+esc(o.num)+' '+esc(o.nome)+' · '+esc(st[0])).on('click',()=>toggle(o.id))});
   S.routes.filter(r=>ACTIVE.includes(r.status)).forEach((r,k)=>{
    const col=['#0f766e','#b45309','#6d28d9','#be123c'][k%4];const pts=[BASE];
    pendStops(r).forEach((o,i)=>{pts.push(pt(o));
@@ -319,7 +339,7 @@ function saveLoja(){BASE=[LOJA.lat,LOJA.lng];queue(async()=>{const {error}=await
  }
  function routeCard(r){
   const s=stats(r),dra=r.status==='rascunho',ed=dra||editing.has(r.id);
-  const link=(DRIVERS.find(d=>d.id===r.driver)||{}).token;
+  const link=r.driver&&DRIVERS.some(d=>d.id===r.driver&&d.ativo);
   const url=link?location.origin+location.pathname.replace(/[^/]*$/,'')+'entregador.html':'';
   const addable=[...sel].filter(id=>O(id)&&free(O(id)));
   const others=S.routes.filter(x=>x.id!==r.id&&ACTIVE.includes(x.status));
@@ -349,12 +369,7 @@ function saveLoja(){BASE=[LOJA.lat,LOJA.lng];queue(async()=>{const {error}=await
    ?`<div class="tools"><button id="bBack">← Voltar às rotas</button></div>`+(canc.length?canc.map(cancelledCard).join(''):'<div class="empty">Nenhuma rota cancelada.</div>')
    :`<div class="tools"><button id="bCanc">Rotas canceladas (${canc.length})</button></div>`+(rs.length?rs.map(routeCard).join(''):'<div class="empty">Nenhuma rota ainda. Selecione pedidos na aba Pedidos e crie uma rota.</div>');
  }
- const detach=o=>{o.routeId=null;o.driver=null};
- async function nextRouteId(){
-  let m=S.routes.reduce((a,r)=>Math.max(a,parseInt(r.id.slice(1))||0),0);
-  try{const {data}=await sb.from('routes').select('id').order('created_at',{ascending:false}).limit(1);if(data&&data[0])m=Math.max(m,parseInt(data[0].id.slice(1))||0)}catch(e){}
-  return 'R'+(m+1);
- }
+ const detach=o=>{o.routeId=null;o.driver=null;if(o.status==='rota')o.status='preparo'};
 
  /* ----- formulário de pedido ----- */
  function openOrderForm(id){
@@ -376,19 +391,23 @@ function saveLoja(){BASE=[LOJA.lat,LOJA.lng];queue(async()=>{const {error}=await
   const num=g('fNum'),nome=g('fNome'),end=g('fEnd'),bairro=g('fBairro');
   if(!num||!nome||!end){msg.hidden=false;msg.textContent='Preencha número do pedido, nome e endereço.';return}
   btn.disabled=true;msg.hidden=false;msg.textContent='Salvando e localizando o endereço…';
-  let o=id?O(id):null;const isNew=!o;
-  const changed=isNew||o.end!==end||(o.bairro||'')!==bairro;
-  const data={num,nome,tel:g('fTel'),end,bairro,ref:g('fRef'),itens:g('fItens')};
-  let lat=o?o.lat:null,lng=o?o.lng:null,found=true;
-  if(changed||lat==null){
-   try{const q2=[end,bairro,'Manaus, Amazonas'].filter(Boolean).join(', ');const r=await geocode(q2);if(r){lat=r.lat;lng=r.lng}else{found=false;if(changed){lat=null;lng=null}}}
-   catch(e){found=false;if(changed){lat=null;lng=null}}
-  }
-  if(isNew){o={id:rid('o'),hora:hora(),t:Date.now(),status:'preparo',routeId:null,driver:null,obs:null};S.orders.push(o)}
-  Object.assign(o,data,{lat,lng,pend:lat==null});
-  closeModal();act=o.id;tab='pedidos';save();render();
-  if(lat!=null)flash(o);
-  toast(found?'Pedido salvo. Confira o ponto no mapa.':'Pedido salvo, mas o endereço não foi localizado. Use "Marcar no mapa".',!found);
+  busy++;
+  try{
+   let o=id?O(id):null;const isNew=!o;
+   const changed=isNew||o.end!==end||(o.bairro||'')!==bairro;
+   const data={num,nome,tel:g('fTel'),end,bairro,ref:g('fRef'),itens:g('fItens')};
+   let lat=o?o.lat:null,lng=o?o.lng:null,found=true;
+   if(changed||lat==null){
+    try{const q2=[end,bairro,'Manaus, Amazonas'].filter(Boolean).join(', ');const r=await geocode(q2);if(r){lat=r.lat;lng=r.lng}else{found=false;if(changed){lat=null;lng=null}}}
+    catch(e){found=false;if(changed){lat=null;lng=null}}
+   }
+   o=id?O(id):null;
+   if(isNew||!o){o={id:rid('o'),hora:hora(),t:Date.now(),status:'preparo',routeId:null,driver:null,obs:null};S.orders.push(o)}
+   Object.assign(o,data,{lat,lng,pend:lat==null});
+   closeModal();act=o.id;tab='pedidos';save();render();
+   if(lat!=null)flash(o);
+   toast(found?'Pedido salvo. Confira o ponto no mapa.':'Pedido salvo, mas o endereço não foi localizado. Use "Marcar no mapa".',!found);
+  }finally{busy--;if(!busy&&needReload){needReload=false;reloadFn()}}
  }
 
  /* ----- eventos ----- */
@@ -396,7 +415,7 @@ function saveLoja(){BASE=[LOJA.lat,LOJA.lng];queue(async()=>{const {error}=await
  document.addEventListener('click',e=>{
   const t=e.target,g=a=>t.closest('['+a+']'),v=(a)=>g(a)&&g(a).getAttribute(a);
   if(t.id==='lgGo'){doLogin();return}
-  if(t.id==='bOut'){sb.auth.signOut().then(()=>{showLogin()});return}
+  if(t.id==='bOut'){unsubscribeRealtime();sb.auth.signOut().then(()=>{showLogin()});return}
   if(t.id==='fCancel'){closeModal();return}
   if(t.id==='fSave'){saveOrder(t.dataset.id||null);return}
   if(t.id==='tema'){toggleTema();return}
@@ -410,8 +429,12 @@ function saveLoja(){BASE=[LOJA.lat,LOJA.lng];queue(async()=>{const {error}=await
   if(t.id==='bCl'){sel.clear();render();return}
   if(t.id==='bMk'){const d=document.getElementById('sd').value;if(!d)return alert('Escolha um entregador.');
    const ids=suggest([...sel].filter(id=>O(id)&&free(O(id))));
-   nextRouteId().then(nid=>{const r={id:nid,driver:d,ids,status:'rascunho',t:Date.now()};
-    ids.forEach(id=>{const o=O(id);o.routeId=r.id;o.driver=d});S.routes.push(r);sel.clear();tab='rotas';showCanc=false;save();render()});return}
+   if(!ids.length)return;
+   t.disabled=true;
+   sb.rpc('delivery_create_route',{p_driver_id:d,p_order_ids:ids}).then(async ({data,error})=>{
+    if(error){toast('Não foi possível criar a rota: '+error.message,true);t.disabled=false;return}
+    sel.clear();tab='rotas';showCanc=false;await reload();
+   });return}
   if(t.dataset.c){toggle(t.dataset.c);return}
   const row=t.closest('.o');if(row&&!t.closest('button')&&!t.closest('select')){focus(row.dataset.o);return}
   if(t.dataset.s){const o=O(act);o.status=t.dataset.s;if(o.status==='finalizado'){sel.delete(o.id);act=null}save();render();return}
@@ -445,7 +468,8 @@ function saveLoja(){BASE=[LOJA.lat,LOJA.lng];queue(async()=>{const {error}=await
   if(el.dataset.mv){const [rid2,id]=el.dataset.mv.split('|'),to=R(el.value),from=R(rid2),o=O(id);if(!to||!from||!o)return;
    from.ids=from.ids.filter(x=>x!==id);to.ids.push(id);o.routeId=to.id;o.driver=to.driver;if(to.status==='andamento'&&o.status==='preparo')o.status='rota';save();render();return}
  });
- sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT')showLogin()});
+ sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'){unsubscribeRealtime();showLogin()}});
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
  (async()=>{const {data}=await sb.auth.getSession();if(data.session)start();else showLogin()})();
 }
 </script></body></html>
