@@ -1,7 +1,7 @@
 {
  "name": "Opção Lanche Delivery Control",
  "short_name": "Entregas",
- "start_url": "./index.html",
+ "start_url": "./entregas.html",
  "scope": "./",
  "icons": [
   {

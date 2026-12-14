@@ -1,7 +1,7 @@
 {
  "name": "Opção Lanche · PDV",
  "short_name": "PDV",
- "start_url": "./pdv.html",
+ "start_url": "./index.html",
  "scope": "./",
  "icons": [
   {

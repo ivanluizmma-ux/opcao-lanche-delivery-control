@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<title>Opção Lanche Delivery Control</title>
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#0E1216">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('opcao_tema')||'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
+<style>
+:root{--bg:#F4F6F8;--ink:#0F172A;--mut:#64748B;--line:#DCE3EA;--pan:#FFFFFF;--ac:#059669;--hd:#14191F;--inv:#FFFFFF;--sel:#ECFDF5;--det:#F8FAFC;--warnb:#FEF3C7;--warnl:#D97706;--pendb:#FEE2E2;--pendl:#EF4444;--bad:#DC2626;--acink:#FFFFFF;color-scheme:light}
+[data-theme=dark]{--bg:#0E1216;--ink:#F1F5F9;--mut:#94A3B8;--line:#28323D;--pan:#14191F;--ac:#10B981;--hd:#14191F;--inv:#0E1216;--sel:#0D281E;--det:#1A2129;--warnb:#36280B;--warnl:#D97706;--pendb:#3A1519;--pendl:#EF4444;--bad:#F87171;--acink:#032016;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0;overflow:hidden;scrollbar-color:var(--line) transparent}#root{height:100%}
+body{font:14px/1.45 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--bg)}
+button,input,select{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--pan);border-radius:9px;padding:7px 11px;font-weight:650;font-size:.82rem;cursor:pointer;transition:border-color .15s,background-color .15s,transform .1s}
+button:hover{border-color:var(--ac)}button:active{transform:scale(.97)}button:focus-visible,input:focus-visible,select:focus-visible{outline:0;border-color:var(--ac);box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 20%,transparent)}
+button.p{background:var(--ac);color:var(--acink);border-color:var(--ac)}button.d{color:var(--bad)}
+button:disabled{opacity:.42;cursor:not-allowed;transform:none}
+input,select{border:1px solid var(--line);border-radius:9px;padding:7px 10px;background:var(--bg);color:var(--ink);font-size:.86rem}
+#app{display:grid;grid-template-columns:430px 1fr;grid-template-rows:auto 1fr;height:100%}
+header{grid-column:1/3;display:flex;gap:10px;align-items:center;padding:10px 16px;background:var(--hd);color:#F1F5F9;border-bottom:1px solid #28323D}
+header b{font-size:15px;font-weight:800;letter-spacing:-.01em}header span{opacity:.72;font-size:12px}header .sp{flex:1}
+header button{background:rgba(255,255,255,.06);color:#F1F5F9;border-color:#394656;display:inline-flex;align-items:center;gap:6px}
+header button:hover{border-color:#10B981;background:rgba(255,255,255,.12)}
+header .tema{width:34px;height:34px;padding:0;justify-content:center}header .tema svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+header .tema .lua{display:none}[data-theme=dark] header .tema .sol{display:none}[data-theme=dark] header .tema .lua{display:block}
+aside{background:var(--pan);display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+.tabs{display:flex;border-bottom:1px solid var(--line);padding:4px 8px 0;gap:4px}
+.tabs button{flex:1;border:0;border-radius:8px 8px 0 0;padding:10px;background:none;border-bottom:2px solid transparent;color:var(--mut)}
+.tabs button.on{border-bottom-color:var(--ac);color:var(--ink);font-weight:750}
+.pane{overflow:auto;flex:1;padding:10px}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.tools input{flex:1;min-width:120px}
+.o{border:1px solid var(--line);background:var(--pan);border-radius:10px;padding:10px;margin-bottom:8px;cursor:pointer;display:grid;grid-template-columns:20px 1fr;gap:8px;transition:border-color .15s}
+.o:hover{border-color:var(--ac)}.o.act{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
+.o.sel{background:var(--sel)}.o small{color:var(--mut)}
+.bd{display:inline-block;padding:2px 8px;border-radius:99px;color:#fff;font-size:11px;font-weight:700;white-space:nowrap}
+.warn{background:var(--warnb);border:1px solid var(--warnl);border-radius:8px;padding:6px 10px;margin:6px 0;font-size:12px}
+.pend{background:var(--pendb);border:1px solid var(--pendl);border-radius:99px;padding:2px 7px;font-size:11px;font-weight:650}
+.det{border-top:1px solid var(--line);padding:12px;background:var(--det);max-height:44%;overflow:auto}
+.rt{border:1px solid var(--line);border-radius:10px;padding:11px;margin-bottom:10px;background:var(--det)}
+.rt h4{margin:0 0 6px;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.st{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px dashed var(--line)}
+.st i{font-style:normal;background:var(--ink);color:var(--inv);border-radius:50%;min-width:22px;height:22px;text-align:center;font-size:11px;font-weight:700;line-height:22px}
+.st div{flex:1}.st button{padding:3px 7px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+#map{height:100%;width:100%;z-index:1}
+.leaflet-pane,.leaflet-tile,.leaflet-marker-icon,.leaflet-marker-shadow,.leaflet-tile-container,.leaflet-pane>svg,.leaflet-pane>canvas,.leaflet-zoom-box,.leaflet-image-layer,.leaflet-layer{position:absolute;left:0;top:0}
+.leaflet-container{overflow:hidden;position:relative}
+.leaflet-tile{filter:inherit;visibility:inherit;margin:0!important;padding:0!important;max-width:none!important;max-height:none!important}
+.num{background:var(--ink);color:var(--inv);border-radius:50%;text-align:center;font-weight:700;font-size:12px;line-height:22px;border:2px solid var(--pan);width:26px!important;height:26px!important}
+.bar{position:absolute;z-index:500;left:60px;top:10px;background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:7px 12px;box-shadow:0 4px 16px rgba(0,0,0,.22);font-size:12px;font-weight:650}
+.leg{position:absolute;z-index:500;right:10px;bottom:24px;background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:8px 12px;box-shadow:0 4px 16px rgba(0,0,0,.22);font-size:12px}
+.leg div{display:flex;gap:6px;align-items:center}.leg s{width:10px;height:10px;border-radius:50%;display:inline-block}
+#mapwrap{position:relative;min-height:0;height:100%;width:100%}
+.empty{color:var(--mut);padding:18px;text-align:center}
+@media(max-width:860px){#app{grid-template-columns:1fr;grid-template-rows:auto 44vh 1fr}header{grid-column:1}aside{order:3}}
+/* Clean login matching Design System */
+.login-wrap{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 12%,color-mix(in srgb,var(--ac) 16%,transparent),transparent 52%),var(--bg)}
+.login{width:min(360px,100%);padding:24px;background:var(--pan);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;gap:8px;box-shadow:0 20px 44px rgba(0,0,0,.25)}
+.login-badge{align-self:flex-start;padding:4px 10px;border-radius:99px;font-size:.72rem;font-weight:700;background:color-mix(in srgb,var(--ac) 14%,transparent);color:var(--ac);border:1px solid color-mix(in srgb,var(--ac) 32%,var(--line))}
+.login h2{margin:4px 0 0;font-size:1.3rem;font-weight:800}.login small{color:var(--mut);margin-bottom:4px}.login input,.login button{padding:10px 12px}
+#modal{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(10,15,24,.6);backdrop-filter:blur(2px);z-index:2000;display:flex;align-items:center;justify-content:center;padding:12px}
+#modal[hidden]{display:none}
+#modal .box{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(480px,100%);max-height:92vh;overflow:auto;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+#modal h3{margin:0 0 8px}
+#modal label{display:block;margin:8px 0;font-size:12px;font-weight:650;color:var(--mut)}
+#modal label input,#modal label textarea{display:block;width:100%;margin-top:4px;font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--pan);border:1px solid var(--line);color:var(--ink);padding:10px 15px;border-radius:10px;z-index:3000;display:none;max-width:90vw;font-size:13px;font-weight:650;box-shadow:0 10px 28px rgba(0,0,0,.35)}
+</style></head><body><div id="root"></div>
+<div id="modal" hidden></div>
+<div id="toast"></div>
+<script>/* ===== CONFIGURAÇÃO (chaves públicas: a proteção dos dados é feita pelo login e pelas regras do Supabase) ===== */
+const SB_URL='https://mijiqvekuwhvehzfygkt.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1pamlxdmVrdXdodmVoemZ5Z2t0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUzNzY1ODYsImV4cCI6MjExMDk1MjU4Nn0.pXt5zzdC5M08yRgtPsU6Q_ZhBkfjZ3q6f5-6v_fYlUw';
+const GEO_KEY='0921bc7aa6764c29bfd04f2f70b0d14c'; /* Geoapify */
+const useGeo=!!GEO_KEY;
+function syncThemeMeta(){const m=document.querySelector('meta[name=theme-color]');if(m)m.content=document.documentElement.dataset.theme==='dark'?'#0E1216':'#F4F6F8'}
+syncThemeMeta();
+function toggleTema(){const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;syncThemeMeta();try{localStorage.setItem('opcao_tema',t)}catch(e){}if(window.__tl)window.__tl.setUrl(tileUrl())}
+const tileUrl=()=>useGeo?'https://maps.geoapify.com/v1/tile/'+(document.documentElement.dataset.theme==='dark'?'dark-matter':'osm-bright')+'/{z}/{x}/{y}.png?apiKey='+GEO_KEY:'https://'+'tile.'+'openstreetmap.org/{z}/{x}/{y}.png';
+const TILE_OPTS={maxZoom:19,attribution:useGeo?'Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener">Geoapify</a> | © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors':'© OpenStreetMap'};
+const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{detectSessionInUrl:false}});
+
+/* Status iguais aos do CompraAgora */
+const ST={preparo:['Em preparo','#d97706'],rota:['Em rota de entrega','#0891b2'],finalizado:['Pedido finalizado','#9ca3af']};
+const RST={rascunho:'Rascunho',confirmada:'Confirmada',andamento:'Em andamento',finalizada:'Finalizada',cancelada:'Cancelada'};
+const ACTIVE=['rascunho','confirmada','andamento'];
+let LOJA={end:'',lat:-3.1019,lng:-60.0250};
+let BASE=[LOJA.lat,LOJA.lng];
+let S={orders:[],routes:[]};
+let DRIVERS=[];
+const fmtHora=t=>new Date(t).toLocaleTimeString('pt-BR',{timeZone:'America/Manaus',hour:'2-digit',minute:'2-digit'});
+const hora=()=>fmtHora(Date.now());
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+/* ---------- conversão banco <-> app ---------- */
+const orderFromDb=r=>({id:r.id,num:r.num,nome:r.nome,tel:r.tel,end:r.endereco,bairro:r.bairro,ref:r.ref,itens:r.itens,hora:fmtHora(r.created_at),t:Date.parse(r.created_at),status:r.status,lat:r.lat,lng:r.lng,pend:r.lat==null,routeId:r.route_id,driver:r.driver_id,obs:r.obs});
+const orderToDb=o=>({id:o.id,num:o.num,nome:o.nome,tel:o.tel??null,endereco:o.end??null,bairro:o.bairro??null,ref:o.ref??null,itens:o.itens??null,status:o.status,lat:o.lat??null,lng:o.lng??null,obs:o.obs||null,route_id:o.routeId||null,driver_id:o.driver||null});
+const routeFromDb=r=>({id:r.id,driver:r.driver_id,ids:r.ids||[],status:r.status,t:Date.parse(r.created_at)});
+const routeToDb=r=>({id:r.id,driver_id:r.driver||null,ids:r.ids,status:r.status});
+const driverFromDb=d=>({id:d.id,nome:d.nome,tel:d.tel,token:d.token,ativo:d.ativo});
+
+const O=id=>S.orders.find(o=>o.id===id), R=id=>S.routes.find(r=>r.id===id);
+/* pedido livre = sem rota e ainda não finalizado */
+const free=o=>!o.routeId&&o.status!=='finalizado';
+const hav=(a,b)=>{const t=x=>x*Math.PI/180,dl=t(b[0]-a[0]),dn=t(b[1]-a[1]);const h=Math.sin(dl/2)**2+Math.cos(t(a[0]))*Math.cos(t(b[0]))*Math.sin(dn/2)**2;return 12742*Math.asin(Math.sqrt(h))};
+const pt=o=>[o.lat,o.lng];
+const fullEnd=o=>(o.end||'')+(o.bairro&&!String(o.end||'').toLowerCase().includes(String(o.bairro).toLowerCase())?' - '+o.bairro:'');
+const pendStops=r=>r.ids.map(O).filter(o=>o&&o.lat!=null&&o.status!=='finalizado');
+function stats(r){let p=BASE,d=0;const ids=pendStops(r);ids.forEach(o=>{d+=hav(p,pt(o));p=pt(o)});d*=1.3;return{km:d,min:Math.round(d/25*60+3*ids.length)}}
+function suggest(ids){let left=ids.map(O).filter(Boolean),p=BASE,out=[];const nl=left.filter(o=>o.lat==null);left=left.filter(o=>o.lat!=null);
+ while(left.length){left.sort((a,b)=>hav(p,pt(a))-hav(p,pt(b)));const n=left.shift();out.push(n.id);p=pt(n)}return out.concat(nl.map(o=>o.id))}
+function gmaps(o){return 'https://www.google.com/maps/dir/?api=1&destination='+(o.lat!=null?o.lat+','+o.lng:encodeURIComponent(fullEnd(o)+', Manaus - AM'))}
+const badge=s=>{const x=ST[s]||['?','#999'];return `<span class="bd" style="background:${x[1]}">${x[0]}</span>`};
+/* rota some para "finalizada" quando todos os pedidos dela foram finalizados */
+function syncRoute(r){
+ if(!['confirmada','andamento'].includes(r.status))return;
+ const os=r.ids.map(O).filter(Boolean);
+ if(os.length&&os.every(o=>o.status==='finalizado'))r.status='finalizada';
+}
+const numIcon=(n,col)=>L.divIcon({className:'',html:`<div class="num" ${col?`style="background:${col}"`:''}>${n}</div>`,iconSize:[26,26]});
+function toast(m,err){const el=document.getElementById('toast');el.textContent=m;el.style.borderColor=err?'var(--bad)':'var(--line)';el.style.color=err?'var(--bad)':'var(--ink)';el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>{el.style.display='none'},err?6000:2500)}
+/* busca de endereço: devolve {lat,lng} ou null */
+function geocode(a){
+ if(useGeo)return fetch('https://api.geoapify.com/v1/geocode/search?format=json&limit=1&lang=pt&filter=countrycode:br&bias=proximity:'+LOJA.lng+','+LOJA.lat+'&text='+encodeURIComponent(a)+'&apiKey='+GEO_KEY)
+  .then(r=>r.json()).then(j=>j.results&&j.results.length?{lat:+j.results[0].lat,lng:+j.results[0].lon}:null);
+ return fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q='+encodeURIComponent(a))
+  .then(r=>r.json()).then(j=>j.length?{lat:+j[0].lat,lng:+j[0].lon}:null);
+}
+
+/* ---------- gravação no banco (fila, envia só colunas alteradas) ---------- */
+const snap={o:new Map(),r:new Map()};
+const snapAll=()=>{snap.o.clear();snap.r.clear();S.orders.forEach(x=>snap.o.set(x.id,orderToDb(x)));S.routes.forEach(x=>snap.r.set(x.id,routeToDb(x)))};
+let busy=0,needReload=false,pushChain=Promise.resolve(),reloadFn=()=>{};
+function queue(fn){
+ busy++;
+ pushChain=pushChain.then(fn).catch(e=>{toast('Não foi possível salvar: '+(e&&e.message||e),true);needReload=true})
+  .finally(()=>{busy--;if(!busy&&needReload){needReload=false;reloadFn()}});
+}
+async function push(){
+ const diff=(cur,old)=>{if(!old)return null;const p={};for(const k in cur)if(JSON.stringify(cur[k])!==JSON.stringify(old[k]))p[k]=cur[k];return Object.keys(p).length?p:null};
+ const rIns=[];
+ for(const r of S.routes.map(routeToDb)){
+  const old=snap.r.get(r.id);
+  if(!old)rIns.push(r);
+  else{const p=diff(r,old);if(p){const{error}=await sb.from('routes').update(p).eq('id',r.id);if(error)throw error;snap.r.set(r.id,r)}}
+ }
+ if(rIns.length){const{error}=await sb.from('routes').insert(rIns);if(error)throw error;rIns.forEach(x=>snap.r.set(x.id,x))}
+ const oIns=[];
+ for(const o of S.orders.map(orderToDb)){
+  const old=snap.o.get(o.id);
+  if(!old)oIns.push(o);
+  else{const p=diff(o,old);if(p){const{error}=await sb.from('orders').update(p).eq('id',o.id);if(error)throw error;snap.o.set(o.id,o)}}
+ }
+ if(oIns.length){const{error}=await sb.from('orders').insert(oIns);if(error)throw error;oIns.forEach(x=>snap.o.set(x.id,x))}
+}
+const save=()=>{S.routes.forEach(syncRoute);queue(push)};
+function saveLoja(){BASE=[LOJA.lat,LOJA.lng];queue(async()=>{const {error}=await sb.from('loja').upsert({id:1,endereco:LOJA.end||null,lat:LOJA.lat,lng:LOJA.lng});if(error)throw error})}
+
+/* ================= ADMIN ================= */
+{
+ let tab='pedidos',q='',fil='',act=null,fixing=null,map,mk,rl,lojaMk,settingLoja=false,showCanc=false,subscribed=false,reloading=false,rtCh=null,rtPoll=null,visBound=false;
+ const sel=new Set(),editing=new Set();
+ const activeDrivers=(keep)=>DRIVERS.filter(d=>d.ativo||d.id===keep);
+ const drvName=id=>(DRIVERS.find(d=>d.id===id)||{}).nome||'';
+ const modal=h=>{const m=document.getElementById('modal');m.innerHTML='<div class="box">'+h+'</div>';m.hidden=false};
+ const closeModal=()=>{const m=document.getElementById('modal');m.hidden=true;m.innerHTML=''};
+
+ /* ----- carregar dados ----- */
+ async function loadAll(){
+  const d1=new Date(Date.now()-24*3600e3).toISOString(),d3=new Date(Date.now()-3*24*3600e3).toISOString();
+  const [o,r,d,l]=await Promise.all([
+   sb.from('orders').select('*').or('status.neq.finalizado,updated_at.gte.'+d1).order('created_at',{ascending:false}).limit(2000),
+   sb.from('routes').select('*').or('status.in.(rascunho,confirmada,andamento),updated_at.gte.'+d3).order('created_at').limit(500),
+   sb.from('drivers').select('id,nome,tel,ativo').order('created_at'),
+   sb.from('loja').select('*').eq('id',1).maybeSingle()]);
+  for(const x of [o,r,d,l])if(x.error)throw x.error;
+  if(!l.data)throw new Error('Este usuário não tem permissão de administrador.');
+  S.orders=o.data.map(orderFromDb).sort((a,b)=>a.t-b.t);
+  S.routes=r.data.map(routeFromDb).sort((a,b)=>a.t-b.t);
+  DRIVERS=d.data.map(driverFromDb);
+  LOJA={end:l.data.endereco||'',lat:l.data.lat,lng:l.data.lng};BASE=[LOJA.lat,LOJA.lng];
+  snapAll();
+ }
+ async function reload(){
+  if(busy>0){needReload=true;return}
+  if(reloading||!map)return;reloading=true;
+  try{await loadAll();if(lojaMk)lojaMk.setLatLng(BASE);render()}
+  catch(e){if(/jwt|expired|401|not.*authenticated/i.test((e&&(e.message||e.code||e.status))||'')){unsubscribeRealtime();sb.auth.signOut().catch(()=>{});showLogin('Sessão expirada. Entre novamente.')}}
+  finally{reloading=false}
+ }
+ reloadFn=reload;
+ function unsubscribeRealtime(){
+  subscribed=false;
+  if(rtCh){try{sb.removeChannel(rtCh)}catch(e){}rtCh=null}
+  if(rtPoll){clearInterval(rtPoll);rtPoll=null}
+ }
+ function subscribeRealtime(){
+  if(subscribed)return;subscribed=true;let t;
+  const sched=()=>{clearTimeout(t);t=setTimeout(reload,400)};
+  rtCh=sb.channel('olc-admin');
+  ['orders','routes','drivers','loja'].forEach(tb=>rtCh.on('postgres_changes',{event:'*',schema:'public',table:tb},sched));
+  rtCh.subscribe(s=>{if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')toast('Conexão em tempo real instável; atualizando periodicamente.',true)});
+  rtPoll=setInterval(()=>{if(!document.hidden)reload()},30000);
+  if(!visBound){visBound=true;document.addEventListener('visibilitychange',()=>{if(!document.hidden&&subscribed)reload()})}
+ }
+
+ /* ----- login ----- */
+ function showLogin(msg){
+  map=null;lojaMk=null;
+  document.getElementById('root').innerHTML=`<div class="login-wrap"><div class="login"><span class="login-badge">Delivery Control · Opção Lanche</span><h2>Painel de Entregas</h2><small>Acesse com sua conta de administrador</small>
+   <input id="lgEmail" type="email" placeholder="E-mail" autocomplete="username"><input id="lgPass" type="password" placeholder="Senha" autocomplete="current-password">
+   <button class="p" id="lgGo">Entrar</button><div id="lgMsg" class="warn" ${msg?'':'hidden'}>${esc(msg||'')}</div></div></div>`;
+ }
+ async function doLogin(){
+  const email=document.getElementById('lgEmail').value.trim(),password=document.getElementById('lgPass').value;
+  const m=document.getElementById('lgMsg');m.hidden=false;m.textContent='Entrando...';
+  const {error}=await sb.auth.signInWithPassword({email,password});
+  if(error){m.textContent='E-mail ou senha incorretos.';return}
+  start();
+ }
+ async function start(){
+  try{await loadAll()}catch(e){showLogin('Não foi possível abrir: '+(e&&e.message||e));return}
+  buildUI();render();subscribeRealtime();
+ }
+
+ /* ----- interface ----- */
+ function buildUI(){
+  document.getElementById('root').innerHTML=`<div id="app"><header><b>Opção Lanche · Entregas</b><span>Manaus${useGeo?'':' · ⚠ Geoapify não configurada'}</span><div class="sp"></div>
+  <button class="tema" id="tema" title="Modo claro/escuro" aria-label="Alternar modo claro e escuro"><svg class="sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></svg><svg class="lua" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button><button id="bLoja">Endereço da loja</button><button id="bOut">Sair</button></header>
+  <aside><div class="tabs"><button data-t="pedidos">Pedidos</button><button data-t="rotas">Rotas</button></div><div class="pane" id="pane"></div><div class="det" id="det" hidden></div></aside>
+  <div id="mapwrap"><div id="map"></div><div class="bar" id="bar"></div><div class="leg" id="leg"></div>
+  <div class="leg" id="lojaBox" hidden style="left:60px;right:auto;top:50px;bottom:auto;width:340px;font-size:13px"><b>Endereço da loja</b>
+  <input id="lojaEnd" placeholder="Rua, número, bairro, Manaus" style="width:100%;margin:6px 0">
+  <div class="row" style="margin:0"><button class="p" id="lojaBusca">Buscar no mapa</button><button id="lojaClick">Marcar no mapa</button><button id="lojaFecha">Fechar</button></div>
+  <div id="lojaMsg" style="margin-top:6px;color:#5b6b79">Você também pode arrastar o pin da loja no mapa.</div></div></div></div>`;
+  map=L.map('map').setView(BASE,12);
+  (window.__tl=L.tileLayer(tileUrl(),TILE_OPTS)).addTo(map);
+  mk=L.layerGroup().addTo(map);rl=L.layerGroup().addTo(map);
+  lojaMk=L.marker(BASE,{draggable:true,icon:L.divIcon({className:'',html:'<div class="num" style="background:#0f766e">L</div>',iconSize:[26,26]})}).addTo(map).bindTooltip('Loja (arraste para ajustar)');
+  lojaMk.on('dragend',()=>{const q2=lojaMk.getLatLng();LOJA.lat=q2.lat;LOJA.lng=q2.lng;saveLoja();render()});
+  document.getElementById('leg').innerHTML=Object.keys(ST).filter(k=>k!=='finalizado').map(k=>`<div><s style="background:${ST[k][1]}"></s>${ST[k][0]}</div>`).join('')+'<div style="color:#5b6b79;margin-top:3px">Finalizados saem do mapa</div>';
+  new ResizeObserver(()=>map.invalidateSize()).observe(document.getElementById('mapwrap'));
+  map.on('click',e=>{if(settingLoja){LOJA.lat=e.latlng.lat;LOJA.lng=e.latlng.lng;settingLoja=false;saveLoja();lojaMk.setLatLng(e.latlng);render();return}if(!fixing)return;const o=O(fixing);fixing=null;if(!o){render();return}o.lat=e.latlng.lat;o.lng=e.latlng.lng;o.pend=false;save();render();flash(o)});
+  setTimeout(()=>map.invalidateSize(),200);
+ }
+ const lojaMsg=m=>{document.getElementById('lojaMsg').textContent=m};
+ function openLoja(){document.getElementById('lojaBox').hidden=false;document.getElementById('lojaEnd').value=LOJA.end||''}
+ function buscaLoja(){const a=document.getElementById('lojaEnd').value.trim();LOJA.end=a;saveLoja();if(!a)return lojaMsg('Digite o endereço.');lojaMsg('Buscando...');
+  geocode(a).then(r=>{
+   if(!r)return lojaMsg('Endereço não encontrado. Tente sem o número ou use "Marcar no mapa".');
+   LOJA.lat=r.lat;LOJA.lng=r.lng;saveLoja();lojaMk.setLatLng(BASE);map.flyTo(BASE,16);render();lojaMsg('Localização encontrada. Confira o pin e arraste se precisar ajustar.')})
+  .catch(()=>lojaMsg('A busca falhou. Use "Marcar no mapa" ou arraste o pin.'))}
+ function flash(o){if(o&&o.lat!=null)map.flyTo(pt(o),15)}
+ function focus(id){act=id;const o=O(id);if(o&&o.lat!=null&&o.status!=='finalizado')map.flyTo(pt(o),15);render()}
+ function toggle(id){const o=O(id);if(!o)return;if(!free(o))return focus(id);sel.has(id)?sel.delete(id):sel.add(id);act=id;render()}
+ function render(){
+  if(!map)return;
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+  mk.clearLayers();rl.clearLayers();
+  /* pedido finalizado não aparece no mapa */
+  const onMap=S.orders.filter(o=>o.lat!=null&&o.status!=='finalizado');
+  onMap.forEach(o=>{const st=ST[o.status]||['?','#999'],c=st[1],s=sel.has(o.id);
+   L.circleMarker(pt(o),{radius:s?12:9,fillColor:c,fillOpacity:1,color:s?'#000':'#fff',weight:s?4:2}).addTo(mk)
+   .bindTooltip('#'+esc(o.num)+' '+esc(o.nome)+' · '+esc(st[0])).on('click',()=>toggle(o.id))});
+  S.routes.filter(r=>ACTIVE.includes(r.status)).forEach((r,k)=>{
+   const col=['#0f766e','#b45309','#6d28d9','#be123c'][k%4];const pts=[BASE];
+   pendStops(r).forEach((o,i)=>{pts.push(pt(o));
+    L.marker(pt(o),{icon:numIcon(i+1,col),interactive:false}).addTo(rl)});
+   if(pts.length>1)L.polyline(pts,{color:col,weight:4,opacity:.8,dashArray:r.status==='rascunho'?'8 6':null}).addTo(rl)});
+  document.getElementById('bar').innerHTML=settingLoja?'Clique no mapa para marcar a loja':fixing&&O(fixing)?'Clique no mapa para marcar a localização do pedido #'+esc(O(fixing).num)+' <button id="bCx">Cancelar</button>':`${onMap.length} pedido(s) no mapa · ${sel.size} selecionado(s)`;
+  const cx=document.getElementById('bCx');if(cx)cx.onclick=()=>{fixing=null;render()};
+  tab==='pedidos'?renderList():renderRoutes();renderDet();
+  map.invalidateSize();
+ }
+ function renderList(){
+  const ql=q.toLowerCase();
+  const L2=S.orders.filter(o=>(fil==='todos'||(fil===''?o.status!=='finalizado':o.status===fil))&&(!ql||[o.nome,o.num,o.end,o.bairro].join(' ').toLowerCase().includes(ql)));
+  const selFree=[...sel].filter(id=>O(id)&&free(O(id)));
+  document.getElementById('pane').innerHTML=`<div class="tools"><input id="qs" placeholder="Buscar nome, nº, endereço, bairro" value="${esc(q)}">
+   <select id="fs"><option value="">Ativos (preparo + em rota)</option>${Object.keys(ST).map(k=>`<option value="${k}" ${fil===k?'selected':''}>${ST[k][0]}</option>`).join('')}<option value="todos" ${fil==='todos'?'selected':''}>Todos</option></select></div>
+   <div class="rt"><b>Montar rota</b> (${selFree.length} pedido(s))
+   <div class="row"><select id="sd"><option value="">Escolher entregador</option>${activeDrivers().map(d=>`<option value="${d.id}">${esc(d.nome)}</option>`).join('')}</select>
+   <button class="p" id="bMk" ${selFree.length?'':'disabled'}>Criar rota</button><button id="bCl" ${sel.size?'':'disabled'}>Limpar seleção</button></div></div>
+   ${L2.length?L2.map(o=>`<div class="o ${sel.has(o.id)?'sel':''} ${act===o.id?'act':''}" data-o="${esc(o.id)}">
+    <input type="checkbox" ${sel.has(o.id)?'checked':''} ${free(o)?'':'disabled'} data-c="${esc(o.id)}">
+    <div><b>#${esc(o.num)} ${esc(o.nome)}</b> ${badge(o.status)} ${o.pend?'<span class="pend">localização pendente</span>':''}${o.obs&&o.status!=='finalizado'?' <span class="pend">⚠ problema</span>':''}<br>
+    <small>${esc(o.bairro)} · ${esc(o.hora)}${o.routeId?' · Rota '+esc(o.routeId):''}${o.driver?' · '+esc(drvName(o.driver)):''}</small><br><small>${esc(o.itens)}</small></div></div>`).join(''):'<div class="empty">Nenhum pedido encontrado.</div>'}`;
+ }
+ function renderDet(){
+  const el=document.getElementById('det'),o=act&&O(act);if(!o||tab!=='pedidos'){el.hidden=true;return}el.hidden=false;
+  const near=S.orders.filter(x=>x.id!==o.id&&x.lat!=null&&o.lat!=null&&free(x)&&hav(pt(o),pt(x))<=2).sort((a,b)=>hav(pt(o),pt(a))-hav(pt(o),pt(b)));
+  el.innerHTML=`<b>#${esc(o.num)} ${esc(o.nome)}</b> ${badge(o.status)}<br>Tel.: ${esc(o.tel)}<br>${esc(fullEnd(o))}<br>Ref.: ${esc(o.ref)}<br>Itens: ${esc(o.itens)}<br>Recebido às ${esc(o.hora)}${o.obs?'<br>Problema: '+esc(o.obs):''}
+  ${o.pend?'<div class="pend" style="margin-top:6px">Endereço sem localização no mapa.</div>':''}
+  <div class="row">${Object.keys(ST).map(s=>`<button data-s="${s}" ${o.status===s?'disabled':''}>${ST[s][0]}</button>`).join('')}</div>
+  <div class="row"><button data-fix="${esc(o.id)}">${o.lat==null?'Marcar no mapa':'Corrigir localização'}</button><button data-edit="${esc(o.id)}">Editar pedido</button><button class="d" data-del="${esc(o.id)}">Excluir</button></div>
+  ${near.length?`<div style="margin-top:6px"><small>Sugestão: ${near.length} pedido(s) livre(s) a até 2 km, que podem ir juntos:</small><br>${near.slice(0,4).map(x=>`<button data-near="${esc(x.id)}" style="margin:2px 2px 0 0">#${esc(x.num)} ${esc(x.bairro)} (${hav(pt(o),pt(x)).toFixed(1)} km)</button>`).join('')}</div>`:''}`;
+ }
+ function routeCard(r){
+  const s=stats(r),dra=r.status==='rascunho',ed=dra||editing.has(r.id);
+  const link=r.driver&&DRIVERS.some(d=>d.id===r.driver&&d.ativo);
+  const url=link?location.origin+location.pathname.replace(/[^/]*$/,'')+'entregador.html':'';
+  const addable=[...sel].filter(id=>O(id)&&free(O(id)));
+  const others=S.routes.filter(x=>x.id!==r.id&&ACTIVE.includes(x.status));
+  return `<div class="rt"><h4><span>Rota ${esc(r.id)} · ${esc(drvName(r.driver))}</span><span class="bd" style="background:#475569">${RST[r.status]}</span></h4>
+   ${ed?`<div class="row" style="margin:4px 0"><small>Entregador:</small><select data-drv="${esc(r.id)}">${activeDrivers(r.driver).map(d=>`<option value="${d.id}" ${d.id===r.driver?'selected':''}>${esc(d.nome)}</option>`).join('')}</select></div>`:''}
+   <small>${pendStops(r).length} entrega(s) pendente(s) · ~${s.km.toFixed(1)} km · ~${s.min} min (estimativa em linha reta, sem trânsito)</small>
+   ${r.ids.map((id,i)=>{const o=O(id);if(!o)return '';const done=o.status==='finalizado';return `<div class="st" style="${done?'opacity:.55':''}"><i>${i+1}</i><div><b>#${esc(o.num)} ${esc(o.nome)}</b> ${badge(o.status)}<br><small>${esc(fullEnd(o))}</small>
+    ${ed&&!done&&others.length?`<br><select data-mv="${esc(r.id)}|${esc(id)}"><option value="">Mover para outra rota…</option>${others.map(x=>`<option value="${esc(x.id)}">Rota ${esc(x.id)} · ${esc(drvName(x.driver))}</option>`).join('')}</select>`:''}</div>
+    ${ed?`<button data-up="${esc(r.id)}|${i}">↑</button><button data-dn="${esc(r.id)}|${i}">↓</button><button class="d" data-rm="${esc(r.id)}|${esc(id)}">✕</button>`:''}</div>`}).join('')}
+   <div class="row">${ed?`<button data-sg="${esc(r.id)}">Sugerir sequência</button><button data-ad="${esc(r.id)}" ${addable.length?'':'disabled'}>Adicionar selecionados (${addable.length})</button>`:''}
+   ${dra?`<button class="p" data-cf="${esc(r.id)}" ${r.ids.length?'':'disabled'}>Confirmar rota</button>`:''}
+   ${!dra&&ACTIVE.includes(r.status)?`<button data-ed="${esc(r.id)}" ${ed?'class="p"':''}>${ed?'Concluir edição':'Editar rota'}</button>`:''}
+   ${ACTIVE.includes(r.status)?`<button class="d" data-cn="${esc(r.id)}">Cancelar</button>`:''}
+   ${['confirmada','andamento'].includes(r.status)?`<button class="p" data-fn="${esc(r.id)}">Finalizar</button>`:''}
+   <button data-vw="${esc(r.id)}">Ver no mapa</button></div>
+   ${ed&&!dra?'<div class="warn">Modo edição: as mudanças valem na hora, inclusive no app do entregador.</div>':''}
+   ${url&&['confirmada','andamento'].includes(r.status)?`<div style="margin-top:6px"><small>Link do entregador (ele entra com o e-mail e a senha cadastrados no app principal):</small><br><input readonly style="width:100%" value="${esc(url)}" onclick="this.select()"></div>`:''}</div>`;
+ }
+ function cancelledCard(r){
+  return `<div class="rt"><h4><span>Rota ${esc(r.id)} · ${esc(drvName(r.driver))}</span><span class="bd" style="background:#b91c1c">Cancelada</span></h4>
+   ${r.ids.map((id,i)=>{const o=O(id);return o?`<div class="st"><i>${i+1}</i><div><b>#${esc(o.num)} ${esc(o.nome)}</b><br><small>${esc(fullEnd(o))}</small></div></div>`:''}).join('')||'<small>Sem pedidos.</small>'}</div>`;
+ }
+ function renderRoutes(){
+  const canc=S.routes.filter(r=>r.status==='cancelada').slice().reverse();
+  const rs=S.routes.filter(r=>r.status!=='cancelada').slice().reverse();
+  document.getElementById('pane').innerHTML=showCanc
+   ?`<div class="tools"><button id="bBack">← Voltar às rotas</button></div>`+(canc.length?canc.map(cancelledCard).join(''):'<div class="empty">Nenhuma rota cancelada.</div>')
+   :`<div class="tools"><button id="bCanc">Rotas canceladas (${canc.length})</button></div>`+(rs.length?rs.map(routeCard).join(''):'<div class="empty">Nenhuma rota ainda. Selecione pedidos na aba Pedidos e crie uma rota.</div>');
+ }
+ const detach=o=>{o.routeId=null;o.driver=null;if(o.status==='rota')o.status='preparo'};
+
+ /* ----- formulário de pedido ----- */
+ function openOrderForm(id){
+  const o=id?O(id):null,v=k=>esc(o&&o[k]||'');
+  modal(`<h3>${o?'Editar pedido':'Novo pedido'}</h3>
+   <label>Nº do pedido (igual ao do CompraAgora)<input id="fNum" value="${v('num')}"></label>
+   <label>Nome do cliente<input id="fNome" value="${v('nome')}"></label>
+   <label>Telefone<input id="fTel" value="${v('tel')}" inputmode="tel"></label>
+   <label>Endereço (rua e número)<input id="fEnd" value="${v('end')}"></label>
+   <label>Bairro<input id="fBairro" value="${v('bairro')}"></label>
+   <label>Ponto de referência<input id="fRef" value="${v('ref')}"></label>
+   <label>Itens do pedido<textarea id="fItens" rows="3">${v('itens')}</textarea></label>
+   <div id="fMsg" class="warn" hidden></div>
+   <div class="row"><button class="p" id="fSave" data-id="${esc(id||'')}">Salvar</button><button id="fCancel">Cancelar</button></div>`);
+  setTimeout(()=>{const f=document.getElementById(o?'fNome':'fNum');if(f)f.focus()},50);
+ }
+ async function saveOrder(id){
+  const g=k=>document.getElementById(k).value.trim(),msg=document.getElementById('fMsg'),btn=document.getElementById('fSave');
+  const num=g('fNum'),nome=g('fNome'),end=g('fEnd'),bairro=g('fBairro');
+  if(!num||!nome||!end){msg.hidden=false;msg.textContent='Preencha número do pedido, nome e endereço.';return}
+  btn.disabled=true;msg.hidden=false;msg.textContent='Salvando e localizando o endereço…';
+  busy++;
+  try{
+   let o=id?O(id):null;const isNew=!o;
+   const changed=isNew||o.end!==end||(o.bairro||'')!==bairro;
+   const data={num,nome,tel:g('fTel'),end,bairro,ref:g('fRef'),itens:g('fItens')};
+   let lat=o?o.lat:null,lng=o?o.lng:null,found=true;
+   if(changed||lat==null){
+    try{const q2=[end,bairro,'Manaus, Amazonas'].filter(Boolean).join(', ');const r=await geocode(q2);if(r){lat=r.lat;lng=r.lng}else{found=false;if(changed){lat=null;lng=null}}}
+    catch(e){found=false;if(changed){lat=null;lng=null}}
+   }
+   o=id?O(id):null;
+   if(isNew||!o){o={id:rid('o'),hora:hora(),t:Date.now(),status:'preparo',routeId:null,driver:null,obs:null};S.orders.push(o)}
+   Object.assign(o,data,{lat,lng,pend:lat==null});
+   closeModal();act=o.id;tab='pedidos';save();render();
+   if(lat!=null)flash(o);
+   toast(found?'Pedido salvo. Confira o ponto no mapa.':'Pedido salvo, mas o endereço não foi localizado. Use "Marcar no mapa".',!found);
+  }finally{busy--;if(!busy&&needReload){needReload=false;reloadFn()}}
+ }
+
+ /* ----- eventos ----- */
+ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='lgEmail'||e.target.id==='lgPass'))doLogin()});
+ document.addEventListener('click',e=>{
+  const t=e.target,g=a=>t.closest('['+a+']'),v=(a)=>g(a)&&g(a).getAttribute(a);
+  if(t.id==='lgGo'){doLogin();return}
+  if(t.id==='bOut'){unsubscribeRealtime();sb.auth.signOut().then(()=>{showLogin()});return}
+  if(t.id==='fCancel'){closeModal();return}
+  if(t.id==='fSave'){saveOrder(t.dataset.id||null);return}
+  if(t.id==='tema'){toggleTema();return}
+  if(t.id==='bLoja'){openLoja();return}
+  if(t.id==='lojaFecha'){document.getElementById('lojaBox').hidden=true;return}
+  if(t.id==='lojaBusca'){buscaLoja();return}
+  if(t.id==='lojaClick'){LOJA.end=document.getElementById('lojaEnd').value.trim();saveLoja();settingLoja=true;lojaMsg('Clique no ponto do mapa onde fica a loja.');render();return}
+  if(t.id==='bCanc'){showCanc=true;render();return}
+  if(t.id==='bBack'){showCanc=false;render();return}
+  if(v('data-t')){tab=v('data-t');render();return}
+  if(t.id==='bCl'){sel.clear();render();return}
+  if(t.id==='bMk'){const d=document.getElementById('sd').value;if(!d)return alert('Escolha um entregador.');
+   const ids=suggest([...sel].filter(id=>O(id)&&free(O(id))));
+   if(!ids.length)return;
+   t.disabled=true;
+   sb.rpc('delivery_create_route',{p_driver_id:d,p_order_ids:ids}).then(async ({data,error})=>{
+    if(error){toast('Não foi possível criar a rota: '+error.message,true);t.disabled=false;return}
+    sel.clear();tab='rotas';showCanc=false;await reload();
+   });return}
+  if(t.dataset.c){toggle(t.dataset.c);return}
+  const row=t.closest('.o');if(row&&!t.closest('button')&&!t.closest('select')){focus(row.dataset.o);return}
+  if(t.dataset.s){const o=O(act);o.status=t.dataset.s;if(o.status==='finalizado'){sel.delete(o.id);act=null}save();render();return}
+  if(t.dataset.fix){fixing=t.dataset.fix;render();return}
+  if(t.dataset.edit){openOrderForm(t.dataset.edit);return}
+  if(t.dataset.del){const o=O(t.dataset.del);if(!o||!confirm('Excluir o pedido #'+o.num+' ('+o.nome+')? Isso não pode ser desfeito.'))return;
+   if(o.routeId){const r=R(o.routeId);if(r)r.ids=r.ids.filter(x=>x!==o.id)}
+   S.orders=S.orders.filter(x=>x.id!==o.id);sel.delete(o.id);act=null;snap.o.delete(o.id);
+   save();queue(async()=>{const {error}=await sb.from('orders').delete().eq('id',o.id);if(error)throw error});render();return}
+  if(t.dataset.near){const id=t.dataset.near;sel.add(id);if(act)sel.add(act);render();return}
+  const A=(a)=>t.dataset[a];
+  if(A('up')||A('dn')){const [rid2,i]=(A('up')||A('dn')).split('|'),r=R(rid2),k=+i,j=A('up')?k-1:k+1;if(j>=0&&j<r.ids.length){[r.ids[k],r.ids[j]]=[r.ids[j],r.ids[k]]}save();render();return}
+  if(A('rm')){const [rid2,id]=A('rm').split('|'),r=R(rid2),o=O(id);r.ids=r.ids.filter(x=>x!==id);if(o)detach(o);save();render();return}
+  if(A('sg')){const r=R(A('sg'));r.ids=suggest(r.ids);save();render();return}
+  if(A('ad')){const r=R(A('ad'));[...sel].filter(id=>O(id)&&free(O(id))).forEach(id=>{const o=O(id);o.routeId=r.id;o.driver=r.driver;if(r.status==='andamento'&&o.status==='preparo')o.status='rota';r.ids.push(id)});sel.clear();save();render();return}
+  if(A('cf')){const r=R(A('cf'));r.status='confirmada';save();render();return}
+  if(A('ed')){const id=A('ed');editing.has(id)?editing.delete(id):editing.add(id);render();return}
+  if(A('cn')){const r=R(A('cn'));if(!confirm('Cancelar a rota '+r.id+'? Os pedidos voltam para a lista de livres.'))return;
+   r.status='cancelada';editing.delete(r.id);r.ids.forEach(id=>{const o=O(id);if(o&&o.routeId===r.id)detach(o)});save();render();return}
+  if(A('fn')){const r=R(A('fn'));if(!confirm('Finalizar a rota '+r.id+'? Todos os pedidos dela serão marcados como finalizados e saem do mapa.'))return;
+   r.ids.forEach(id=>{const o=O(id);if(o)o.status='finalizado'});editing.delete(r.id);save();render();return}
+  if(A('vw')){const r=R(A('vw')),p=pendStops(r).map(pt);if(p.length)map.fitBounds(p.concat([BASE]),{padding:[40,40]})}
+ });
+ document.addEventListener('input',e=>{if(e.target.id==='qs'){q=e.target.value;const p=e.target.selectionStart;renderList();const n=document.getElementById('qs');n.focus();n.setSelectionRange(p,p)}});
+ document.addEventListener('change',e=>{const el=e.target;
+  if(el.id==='lojaEnd'){LOJA.end=el.value.trim();saveLoja();return}
+  if(el.id==='fs'){fil=el.value;renderList();return}
+  /* trocar o entregador de uma rota inteira */
+  if(el.dataset.drv){const r=R(el.dataset.drv);r.driver=el.value;r.ids.forEach(id=>{const o=O(id);if(o&&o.routeId===r.id)o.driver=r.driver});save();render();return}
+  /* mover um pedido para outra rota (outro entregador) */
+  if(el.dataset.mv){const [rid2,id]=el.dataset.mv.split('|'),to=R(el.value),from=R(rid2),o=O(id);if(!to||!from||!o)return;
+   from.ids=from.ids.filter(x=>x!==id);to.ids.push(id);o.routeId=to.id;o.driver=to.driver;if(to.status==='andamento'&&o.status==='preparo')o.status='rota';save();render();return}
+ });
+ sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'){unsubscribeRealtime();showLogin()}});
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+ (async()=>{const {data}=await sb.auth.getSession();if(data.session)start();else showLogin()})();
+}
+</script></body></html>
