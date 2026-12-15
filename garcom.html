@@ -156,7 +156,7 @@ dialog[open]{display:flex;flex-direction:column;animation:up .24s cubic-bezier(.
 </main>
 <div id="cartbar" hidden><button class="b p" id="openCart" type="button"></button></div>
 </div>
-<dialog id="optdlg"></dialog><dialog id="cartdlg"></dialog><div id="toast"></div>
+<dialog id="optdlg"></dialog><dialog id="cartdlg"></dialog><dialog id="pindlg"></dialog><div id="toast"></div>
 <script>
 const SB_URL='https://mijiqvekuwhvehzfygkt.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1pamlxdmVrdXdodmVoemZ5Z2t0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUzNzY1ODYsImV4cCI6MjExMDk1MjU4Nn0.pXt5zzdC5M08yRgtPsU6Q_ZhBkfjZ3q6f5-6v_fYlUw';
 const sb=window.supabase?supabase.createClient(SB_URL,SB_KEY):null;
@@ -164,7 +164,7 @@ const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>
 const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const safeUrl=u=>{const s=String(u||'').trim();if(!s||!/^(https?:|data:image\/)/i.test(s))return '';return s.replace(/['"()\\\r\n]/g,'')};
 const brl=n=>(+n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-let D={mesas:[],ped:[],cats:[],prod:[],grp:[]},cur='',cart=[],catSel='todos',filSel='todas',view='mesas',od=null,rt,rtCh=null,rtPoll=null,tmTick=null,rtBind=false,logado=false;
+let D={mesas:[],ped:[],cats:[],prod:[],grp:[]},cur='',cart=[],catSel='todos',filSel='todas',view='mesas',od=null,rt,rtCh=null,rtPoll=null,tmTick=null,rtBind=false,logado=false,pinRemItem=false;
 const tot=o=>o.itens.reduce((s,i)=>s+i.preco*i.qtd,0);
 const addTxt=a=>(a.qtd>1?a.qtd+'x ':'')+a.nome;
 const ordMesas=()=>D.mesas.slice().sort((a,b)=>String(a.numero).localeCompare(String(b.numero),'pt-BR',{numeric:true}));
@@ -186,9 +186,11 @@ syncThemeMeta();
 async function load(){
   const q=t=>sb.from(t).select('*');
   try{
-    const R=await Promise.all([q('pdv_mesas'),q('pdv_pedidos').eq('tipo','mesa').lt('status',3),q('pdv_categorias').order('ordem'),q('pdv_produtos'),q('pdv_grupos')]);
-    R.forEach(r=>{if(r.error)throw r.error});
+    const R=await Promise.all([q('pdv_mesas'),q('pdv_pedidos').eq('tipo','mesa').lt('status',3),q('pdv_categorias').order('ordem'),q('pdv_produtos'),q('pdv_grupos'),sb.rpc('pdv_obter_seguranca_pin',{p_loja_id:null})]);
+    for(let i=0;i<5;i++)if(R[i].error)throw R[i].error;
     const off=new Set(R[2].data.filter(c=>c.disp===false).map(c=>c.id));
+    const ps=R[5]&&!R[5].error?R[5].data:null;
+    pinRemItem=Boolean(ps&&ps.pin_ativo&&ps.acoes&&ps.acoes['pdv_mesa.remover_item']);
     D={mesas:R[0].data,ped:R[1].data,cats:R[2].data.filter(c=>c.disp!==false),prod:R[3].data.filter(p=>!off.has(p.cat_id)),grp:R[4].data};net(true);render();
   }catch(e){
     net(false);
@@ -324,11 +326,34 @@ $('#vMesas').onclick=e=>{
   cur=b.dataset.id;view='mesa';render();scrollTo(0,0);
 };
 $('#back').onclick=()=>{view=view==='add'?'mesa':'mesas';render()};
+function pedePin(titulo){
+  return new Promise(res=>{
+    const d=$('#pindlg');
+    d.innerHTML=`<form method="dialog" id="pinf"><div class="dh"><h2>PIN de Segurança</h2><button type="button" class="lnk" id="pinx">Cancelar</button></div><div class="db"><p style="margin:6px 0 10px;color:var(--mut);font-size:.88rem">${esc(titulo)}</p><label for="pinin">Código PIN</label><input id="pinin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="Digite o PIN"></div><div class="df"><button type="button" class="b" id="pinc">Cancelar</button><button type="submit" class="b p">Confirmar</button></div></form>`;
+    const done=v=>{d.oncancel=null;if(d.open)d.close();res(v)};
+    d.oncancel=e=>{e.preventDefault();done(null)};
+    $('#pinx').onclick=$('#pinc').onclick=()=>done(null);
+    $('#pinf').onsubmit=e=>{e.preventDefault();const v=($('#pinin').value||'').trim();if(!v){toast('Informe o PIN',true);return}done(v)};
+    d.showModal();
+    setTimeout(()=>$('#pinin')&&$('#pinin').focus(),40);
+  });
+}
 $('#vMesa').onclick=async e=>{
   if(e.target.closest('#addIt')){view='add';catSel='todos';$('#q').value='';render();scrollTo(0,0);return}
   const r=e.target.closest('[data-rm]');if(!r)return;
   const o=pedDe(cur),i=o&&o.itens[+r.dataset.rm];if(!i||!confirm('Remover '+i.qtd+'× '+i.nome+' da mesa?'))return;
-  const{error}=await sb.rpc('pdv_mesa_remover_item',{p_pedido:o.id,p_idx:+r.dataset.rm,p_item_id:i.id||null,p_enfileirar:true});
+  let pin=null;
+  if(pinRemItem){
+    pin=await pedePin('Remover '+i.qtd+'× '+i.nome+' da mesa');
+    if(!pin)return;
+  }
+  let{error}=await sb.rpc('pdv_mesa_remover_item_seguro',{p_pedido:o.id,p_idx:+r.dataset.rm,p_item_id:i.id||null,p_enfileirar:true,p_pin:pin});
+  if(error&&/PIN_REQUIRED/i.test(error.message||'')){
+    pinRemItem=true;
+    const retryPin=await pedePin((pin?'PIN incorreto. Tente novamente para remover ':'PIN obrigatório para remover ')+i.qtd+'× '+i.nome);
+    if(!retryPin)return;
+    ({error}=await sb.rpc('pdv_mesa_remover_item_seguro',{p_pedido:o.id,p_idx:+r.dataset.rm,p_item_id:i.id||null,p_enfileirar:true,p_pin:retryPin}));
+  }
   if(error){toast('Não removeu: '+error.message,true);return}
   toast('Item removido');await load();
 };

@@ -228,11 +228,55 @@ const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>
 const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const safeUrl=u=>{const s=String(u||'').trim();if(!s||!/^(https?:|data:image\/)/i.test(s))return '';return s.replace(/['"()\\\r\n]/g,'')};
 const uid=()=>crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:r&3|8).toString(16)});
-let ckIdem=null,trkMap=null,lastTrkSig='';
+const detectDev=()=>{const u=navigator.userAgent||'';if(/ipad|tablet/i.test(u))return'Tablet';if(/mobi|android|iphone/i.test(u))return'Mobile';return'Desktop'};
+const getSessId=()=>{let s=ld('ol_sess');if(typeof s==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(s))return s;s=uid();sv('ol_sess',s);return s};
+let ckIdem=null,trkMap=null,lastTrkSig='',abnTimer=null;
 const brl=n=>(+n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const I=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
-let D={cats:[],prod:[],grp:[],bai:[],cfg:{}},cart=[],catSel='todos',od=null,tipo='delivery',pag='',geo=null,tm=null,TR=null;
-const aberta=()=>![false,'false'].includes(D.cfg.loja_aberta)&&![false,'false'].includes(D.cfg.caixa_aberto);
+let D={cats:[],prod:[],grp:[],bai:[],acr:[],cfg:{}},cart=[],catSel='todos',od=null,tipo='delivery',pag='',band='',geo=null,tm=null,TR=null;
+const DIAS_PT=['Domingo','Segunda-Feira','Terça-Feira','Quarta-Feira','Quinta-Feira','Sexta-Feira','Sábado'];
+const parseMin=s=>{const m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(s||'').trim());return m?+m[1]*60+ +m[2]:null};
+const fmtH=s=>parseMin(s)!==null?String(s).trim().replace(':','h'):'';
+const horCfg=()=>{let r=D.cfg.horarios_funcionamento;if(typeof r==='string'){try{r=JSON.parse(r)}catch(e){r=null}}return r&&typeof r==='object'?r:null};
+function localCal(tz){
+  try{
+    const ps=new Intl.DateTimeFormat('en-CA',{timeZone:tz||'America/Manaus',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date());
+    const mp={};ps.forEach(x=>{if(x.type!=='literal')mp[x.type]=x.value});
+    const y=+mp.year,mo=+mp.month,da=+mp.day;let hr=+mp.hour;if(!Number.isFinite(hr)||hr===24)hr=0;const mi=+mp.minute||0;
+    const iso=`${String(y).padStart(4,'0')}-${String(mo).padStart(2,'0')}-${String(da).padStart(2,'0')}`;
+    const dow=new Date(Date.UTC(y,mo-1,da)).getUTCDay();
+    return{iso,dow,min:hr*60+mi,y,mo,da};
+  }catch(e){
+    const d=new Date(),y=d.getFullYear(),mo=d.getMonth()+1,da=d.getDate();
+    return{iso:`${y}-${String(mo).padStart(2,'0')}-${String(da).padStart(2,'0')}`,dow:d.getDay(),min:d.getHours()*60+d.getMinutes(),y,mo,da};
+  }
+}
+const shiftCal=(c,off)=>{const dt=new Date(Date.UTC(c.y,c.mo-1,c.da+off));return{iso:`${dt.getUTCFullYear()}-${String(dt.getUTCMonth()+1).padStart(2,'0')}-${String(dt.getUTCDate()).padStart(2,'0')}`,dow:dt.getUTCDay()}};
+function resPeriods(h,iso,dow){
+  const hol=(h.holidays||[]).find(x=>x&&x.date===iso);
+  if(hol&&hol.mode==='closed')return[];
+  if(hol&&hol.mode==='custom')return[hol.period1,hol.period2];
+  const day=(h.days||[]).find(x=>+x.day===dow);
+  return day?[day.period1,day.period2]:[];
+}
+function evalHorarios(){
+  const h=horCfg();
+  if(!h||!h.autoEnabled)return{auto:false,open:![false,'false'].includes(D.cfg.loja_aberta),nextMsg:''};
+  const cal=localCal(h.timezone),tod=resPeriods(h,cal.iso,cal.dow);
+  for(const p of tod){if(!p)continue;const o=parseMin(p.open),c=parseMin(p.close);if(o===null||c===null)continue;if(o===c||(o<c&&cal.min>=o&&cal.min<c)||(o>c&&cal.min>=o))return{auto:true,open:true,nextMsg:''}}
+  const yest=shiftCal(cal,-1),yps=resPeriods(h,yest.iso,yest.dow);
+  for(const p of yps){if(!p)continue;const o=parseMin(p.open),c=parseMin(p.close);if(o===null||c===null)continue;if(o>c&&cal.min<c)return{auto:true,open:true,nextMsg:''}}
+  let nextMsg='';
+  for(let off=0;off<7&&!nextMsg;off++){
+    const t=off===0?cal:shiftCal(cal,off),ps=resPeriods(h,t.iso,t.dow)
+      .map(p=>p?{open:p.open,m:parseMin(p.open),c:parseMin(p.close)}:null)
+      .filter(x=>x&&x.m!==null&&x.c!==null&&(off>0||x.m>cal.min))
+      .sort((a,b)=>a.m-b.m);
+    if(ps.length)nextMsg=(off===0?'Abre hoje':off===1?'Abre amanhã':'Abre '+DIAS_PT[t.dow])+' às '+fmtH(ps[0].open);
+  }
+  return{auto:true,open:false,nextMsg};
+}
+const aberta=()=>evalHorarios().open&&![false,'false'].includes(D.cfg.caixa_aberto);
 let tt;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),1400)}
 const zapNum=()=>{let t=String(D.cfg.whatsapp||'').replace(/\D/g,'');if(t&&t.length<=11)t='55'+t;return t};
 const gruposDe=p=>(p.grupos||[]).map(id=>D.grp.find(g=>g.id===id)).filter(g=>g&&g.disp!==false&&(g.itens||[]).some(a=>a.disp!==false)).map(g=>({...g,itens:g.itens.filter(a=>a.disp!==false)}));
@@ -252,24 +296,41 @@ async function load(){
       sb.from('pdv_categorias').select('id,nome,ordem,imagem,disp').order('ordem'),
       sb.from('pdv_produtos').select('id,nome,preco,cat_id,disp,vars,grupos,imagem,descricao,ordem').order('ordem'),
       sb.from('pdv_grupos').select('id,nome,itens,tipo,minimo,maximo,disp,ordem').order('ordem'),
-      sb.from('pdv_bairros').select('id,nome,taxa').order('nome'),
-      sb.from('pdv_config').select('chave,valor')
+      sb.from('pdv_bairros').select('id,nome,taxa,taxa_dinamica,valor_minimo,estimativa_min,ativo,observacao').order('nome'),
+      sb.from('pdv_config').select('chave,valor'),
+      sb.from('pdv_acrescimos').select('id,nome,descricao,tipo_valor,valor,forma_pagamento,bandeira').eq('ativo',true).eq('usar_site',true)
     ]);
-    R.forEach(r=>{if(r.error)throw r.error});
-    const off=new Set(R[0].data.filter(c=>c.disp===false).map(c=>c.id));D={cats:R[0].data.filter(c=>c.disp!==false),prod:R[1].data.filter(p=>!off.has(p.cat_id)),grp:R[2].data,bai:R[3].data,cfg:Object.fromEntries(R[4].data.map(r=>[r.chave,r.valor]))};
+    for(let i=0;i<5;i++)if(R[i].error)throw R[i].error;
+    const off=new Set(R[0].data.filter(c=>c.disp===false).map(c=>c.id));D={cats:R[0].data.filter(c=>c.disp!==false),prod:R[1].data.filter(p=>!off.has(p.cat_id)),grp:R[2].data,bai:R[3].data.filter(b=>b.ativo!==false),acr:(R[5]&&!R[5].error?R[5].data:[]),cfg:Object.fromEntries(R[4].data.map(r=>[r.chave,r.valor]))};
     cabeca();render();
   }catch(e){if(!D.prod.length&&!D.cats.length)$('#lista').innerHTML='<div class="vazio" style="grid-column:1/-1">Não consegui carregar o cardápio. Verifique sua internet e atualize a página.</div>'}
 }
+const setMeta=(name,content)=>{let m=document.querySelector(`meta[name="${name}"]`);if(!m){m=document.createElement('meta');m.name=name;document.head.appendChild(m)}m.content=content};
+const hexLum=hex=>{const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);return 0.299*r+0.587*g+0.114*b};
+const socialUrl=(raw,base)=>{const s=String(raw||'').trim();if(!s)return '';if(/^https?:\/\//i.test(s))return safeUrl(s);const h=s.replace(/^@/,'').replace(/[^a-zA-Z0-9._-]/g,'');return h?base+h:''};
+const safeWebUrl=u=>{const s=safeUrl(u);return /^https?:\/\//i.test(s)?s:''};
 function cabeca(){
-  const nm=D.cfg.nome_loja||'Opção Lanche',p=nm.split(' '),z=zapNum(),ab=aberta();
+  const horSt=evalHorarios(),nm=D.cfg.nome_loja||'Opção Lanche',title=String(D.cfg.titulo_site||nm||'Opção Lanche'),p=nm.split(' '),z=zapNum(),ab=horSt.open&&![false,'false'].includes(D.cfg.caixa_aberto);
+  document.title=title+' · Peça agora';
+  const cp=String(D.cfg.cor_primaria||'').trim(),cs=String(D.cfg.cor_secundaria||'').trim(),rs=document.documentElement.style;
+  if(/^#[0-9a-fA-F]{6}$/.test(cp)){rs.setProperty('--pri',cp);rs.setProperty('--pinks',hexLum(cp)<150?'#FFFFFF':'#1E1402')}else{rs.removeProperty('--pri');rs.removeProperty('--pinks')}
+  if(/^#[0-9a-fA-F]{6}$/.test(cs))rs.setProperty('--pri2',cs);else rs.removeProperty('--pri2');
   $('#logo').innerHTML=(safeUrl(D.cfg.logo)?`<img src="${esc(safeUrl(D.cfg.logo))}" alt="">`:'')+`<span>${esc(p[0])}${p.length>1?' <b>'+esc(p.slice(1).join(' '))+'</b>':''}</span>`;
-  $('#hname').textContent=nm;$('#slogan').textContent=D.cfg.descricao||'Fome de lanche? Chega quentinho na sua porta.';
+  $('#hname').textContent=title;
+  const desc=String(D.cfg.descricao||'Fome de lanche? Chega quentinho na sua porta.');
+  $('#slogan').textContent=desc;setMeta('description',desc);
+  if(D.cfg.palavras_chave)setMeta('keywords',String(D.cfg.palavras_chave));
   const h=$('#hero'),bn=safeUrl(D.cfg.banner);h.classList.toggle('img',!!bn);h.style.backgroundImage=bn?`url("${esc(bn)}")`:'';
   $('#aberta').textContent=ab?'Aberto':'Fechado';$('#aberta').classList.toggle('off',!ab);
-  const av=(ab?'':'Estamos fechados no momento. ')+(D.cfg.aviso||'');$('#aviso').hidden=!av;$('#aviso').textContent=av;
+  const closedTxt=ab?'':('Estamos fechados no momento'+(horSt.nextMsg?' ('+horSt.nextMsg+')':'')+'. ');
+  const av=closedTxt+(D.cfg.aviso||'');$('#aviso').hidden=!av;$('#aviso').textContent=av;
   const min=+D.cfg.pedido_minimo||0;
-  $('#chipsi').innerHTML=`<span>${I('clock')}${ab?'Atendendo agora':'Fechado'}</span>`+(D.bai.length?`<span>${I('bike')}Entrega ${D.bai.length} ${D.bai.length>1?'bairros':'bairro'}${+D.cfg.tempo_entrega?' · ~'+D.cfg.tempo_entrega+' min':''}</span>`:'')+`<span>${I('pin')}Retirada${+D.cfg.tempo_retirada?' · ~'+D.cfg.tempo_retirada+' min':''}</span>`+(min>0?`<span>Mín. ${brl(min)}</span>`:'')+(z?`<a href="https://wa.me/${z}?text=${encodeURIComponent('Olá! Vim pelo site e queria fazer um pedido.')}" target="_blank" rel="noopener">${I('zap')}WhatsApp</a>`:'');
-  $('#foot').innerHTML=esc(nm+' · Manaus'+(z?' · WhatsApp '+String(D.cfg.whatsapp):''))+(D.cfg.instagram?` · <a href="https://instagram.com/${esc(String(D.cfg.instagram).replace(/^@/,''))}" target="_blank" rel="noopener" style="color:inherit">Instagram</a>`:'')+(D.cfg.regulamento?`<details style="margin-top:8px"><summary>Regulamento</summary><p>${esc(D.cfg.regulamento)}</p></details>`:'');
+  $('#chipsi').innerHTML=`<span>${I('clock')}${ab?'Atendendo agora':'Fechado'+(horSt.nextMsg?' · '+esc(horSt.nextMsg):'')}</span>`+(D.bai.length?`<span>${I('bike')}Entrega ${D.bai.length} ${D.bai.length>1?'bairros':'bairro'}${+D.cfg.tempo_entrega?' · ~'+D.cfg.tempo_entrega+' min':''}</span>`:'')+`<span>${I('pin')}Retirada${+D.cfg.tempo_retirada?' · ~'+D.cfg.tempo_retirada+' min':''}</span>`+(min>0?`<span>Mín. ${brl(min)}</span>`:'')+(z?`<a href="https://wa.me/${z}?text=${encodeURIComponent('Olá! Vim pelo site e queria fazer um pedido.')}" target="_blank" rel="noopener noreferrer">${I('zap')}WhatsApp</a>`:'');
+  const igUrl=socialUrl(D.cfg.instagram,'https://instagram.com/'),fbUrl=socialUrl(D.cfg.facebook,'https://facebook.com/'),twUrl=socialUrl(D.cfg.twitter,'https://twitter.com/'),iosUrl=safeWebUrl(D.cfg.app_ios),andUrl=safeWebUrl(D.cfg.app_android);
+  const links=[igUrl?`<a href="${esc(igUrl)}" target="_blank" rel="noopener noreferrer" style="color:inherit">Instagram</a>`:'',fbUrl?`<a href="${esc(fbUrl)}" target="_blank" rel="noopener noreferrer" style="color:inherit">Facebook</a>`:'',twUrl?`<a href="${esc(twUrl)}" target="_blank" rel="noopener noreferrer" style="color:inherit">Twitter</a>`:'',iosUrl?`<a href="${esc(iosUrl)}" target="_blank" rel="noopener noreferrer" style="color:inherit">App iOS</a>`:'',andUrl?`<a href="${esc(andUrl)}" target="_blank" rel="noopener noreferrer" style="color:inherit">App Android</a>`:''].filter(Boolean).join(' · ');
+  const hc=horCfg(),hasH=hc&&Array.isArray(hc.days)&&hc.days.some(d=>(d.period1&&parseMin(d.period1.open)!==null&&parseMin(d.period1.close)!==null)||(d.period2&&parseMin(d.period2.open)!==null&&parseMin(d.period2.close)!==null));
+  const hrsHtml=hasH?`<details style="margin-top:8px"><summary>Horário de funcionamento</summary><div style="margin-top:4px;line-height:1.6">${hc.days.map(d=>{const ps=[d.period1,d.period2].filter(x=>x&&parseMin(x.open)!==null&&parseMin(x.close)!==null).map(x=>fmtH(x.open)+' às '+fmtH(x.close));return `<div><b>${esc(DIAS_PT[+d.day]||'')}</b>: ${esc(ps.length?ps.join(' · '):'Fechado')}</div>`}).join('')}</div></details>`:'';
+  $('#foot').innerHTML=esc(nm+' · Manaus'+(z?' · WhatsApp '+String(D.cfg.whatsapp):''))+(links?' · '+links:'')+hrsHtml+(D.cfg.regulamento?`<details style="margin-top:8px"><summary>Regulamento</summary><p>${esc(D.cfg.regulamento)}</p></details>`:'');
 }
 const card=p=>{
   const q=prodBag(p.id),im=safeUrl(p.imagem);
@@ -306,7 +367,9 @@ function linha(l){
   return{nome:p.nome+(v?' ('+v.nome+')':''),preco:base+adds.reduce((s,a)=>s+a.preco*a.qtd,0),qtd:l.qtd,adds,obs:l.obs||''};
 }
 const subtotal=()=>cart.reduce((s,l)=>s+linha(l).preco*l.qtd,0);
-const taxa=bid=>tipo==='delivery'?+((D.bai.find(b=>b.id===bid)||{}).taxa||0):0;
+const dynOn=()=>[true,'true'].includes(D.cfg.taxa_dinamica_ativa);
+const taxaBairro=b=>b?Math.max(0,+b.taxa||0)+(dynOn()?Math.max(0,+b.taxa_dinamica||0):0):0;
+const taxa=bid=>tipo==='delivery'?taxaBairro(D.bai.find(b=>b.id===bid)):0;
 function poe(l){ckIdem=null;const k=JSON.stringify([l.pid,l.varId,l.adds,l.obs]),e=cart.find(x=>JSON.stringify([x.pid,x.varId,x.adds,x.obs])===k);if(e)e.qtd+=l.qtd;else cart.push(l);render()}
 
 /* opções do produto */
@@ -336,10 +399,33 @@ $('#optdlg').onclick=e=>{
 
 /* finalizar pedido guiado em passos */
 const offK=k=>[false,'false'].includes(D.cfg[k]);
+const pagCfg=()=>{
+  let raw=D.cfg.pagamentos_publico;
+  if(typeof raw==='string'){try{raw=JSON.parse(raw)}catch(e){raw=null}}
+  return raw&&Array.isArray(raw.enabledMethods)?raw:{enabledMethods:['Dinheiro','Pix','Débito','Crédito'],requireCardBrand:false,creditBrands:[],debitBrands:[],cashDiscount:{pct:0,min:0},pixDiscount:{pct:0,min:0},pix:{},carteiras:{}};
+};
+const descPag=sub=>{
+  const pc=pagCfg();
+  if(pag==='Dinheiro'&&pc.cashDiscount&&+pc.cashDiscount.pct>0&&sub>=+(pc.cashDiscount.min||0))return Math.round(sub*(+pc.cashDiscount.pct))/100;
+  if(pag==='Pix'&&pc.pixDiscount&&+pc.pixDiscount.pct>0&&sub>=+(pc.pixDiscount.min||0))return Math.round(sub*(+pc.pixDiscount.pct))/100;
+  return 0;
+};
+const acresPag=sub=>{
+  const list=(D.acr||[]).filter(a=>norm(a.forma_pagamento)===norm(pag)&&(!a.bandeira||norm(a.bandeira)===norm(band)));
+  const total=list.reduce((s,a)=>s+(a.tipo_valor==='percentual'?Math.round(sub*(+a.valor||0))/100:Math.max(0,+a.valor||0)),0);
+  return{total:Math.round(total*100)/100,nomes:list.map(a=>a.nome).filter(Boolean)};
+};
 function desenhaCk(msg){
   if(offK('entrega_ativa')&&tipo==='delivery')tipo='retirada';else if(offK('retirada_ativa')&&tipo==='retirada')tipo='delivery';
+  const pc=pagCfg();
+  if(pag&&!pc.enabledMethods.includes(pag)){pag='';band=''}
+  const brandList=pag==='Crédito'?(pc.creditBrands&&pc.creditBrands.length?pc.creditBrands:['Mastercard','Visa','Elo']):pag==='Débito'?(pc.debitBrands&&pc.debitBrands.length?pc.debitBrands:['Mastercard','Visa','Elo']):[];
+  if(band&&!brandList.includes(band))band='';
   const me=ld('ol_cli')||{},t=subtotal();
   const keep=['fn','ft','fe','fr','ftroco','fobs'].reduce((o,i)=>{const x=$('#'+i);if(x)o[i]=x.value;return o},{}),fbv=($('#fb')||{}).value||me.bai||'',tx=taxa(fbv);
+  const acr=acresPag(t),dsc=descPag(t),totGeral=Math.max(0,t+tx+acr.total-dsc);
+  const baiSel=D.bai.find(b=>b.id===fbv),dynApplied=tipo==='delivery'&&dynOn()&&baiSel&&+baiSel.taxa_dinamica>0;
+  const pixKey=(pc.pix&&pc.pix.chave)||D.cfg.pix||'';
   const val=(i,d)=>esc(keep[i]!==undefined?keep[i]:(d||''));
   $('#ckdlg').innerHTML=`<div class="dh"><h2>Finalizar pedido</h2><small class="h" style="color:var(--mut)">${cart.reduce((s,l)=>s+l.qtd,0)} itens · ${brl(t)}</small></div><div class="db">
    ${cart.map((l,i)=>{const x=linha(l);return `<div class="opt"><span><b>${esc(x.nome)}</b>${x.adds.length?`<small style="display:block;color:var(--mut);font-weight:500">+ ${esc(x.adds.map(addTxt).join(', '))}</small>`:''}${x.obs?`<small style="display:block;color:var(--mut);font-weight:500">Obs: ${esc(x.obs)}</small>`:''}</span><div class="st"><button data-i="${i}" data-d="-1">−</button><b>${l.qtd}</b><button data-i="${i}" data-d="1">+</button></div></div>`}).join('')}
@@ -349,15 +435,20 @@ function desenhaCk(msg){
    <label for="fn">Seu nome</label><input id="fn" autocomplete="name" value="${val('fn',me.nome)}">
    <label for="ft">WhatsApp / telefone</label><input id="ft" inputmode="tel" autocomplete="tel" placeholder="92 99999-9999" value="${val('ft',me.tel)}">
    ${tipo==='delivery'?`<label for="fe">Endereço (rua e número)</label><input id="fe" autocomplete="street-address" value="${val('fe',me.end)}">
-   <label for="fb">Bairro</label><select id="fb"><option value="">Escolha o bairro</option>${D.bai.map(b=>`<option value="${b.id}"${fbv===b.id?' selected':''}>${esc(b.nome)} · entrega ${brl(b.taxa)}</option>`).join('')}</select>
+   <label for="fb">Bairro</label><select id="fb"><option value="">Escolha o bairro</option>${D.bai.map(b=>`<option value="${b.id}"${fbv===b.id?' selected':''}>${esc(b.nome)} · entrega ${brl(taxaBairro(b))}${+b.estimativa_min>0?' · ~'+b.estimativa_min+' min':''}</option>`).join('')}</select>
+   ${baiSel&&+baiSel.valor_minimo>0?`<small style="display:block;color:var(--mut);margin-top:4px">Pedido mínimo para este bairro: ${brl(baiSel.valor_minimo)}</small>`:''}
+   ${dynApplied?`<small style="display:block;color:var(--mut);margin-top:4px">Inclui taxa dinâmica de ${brl(baiSel.taxa_dinamica)}</small>`:''}
    <label for="fr">Ponto de referência (opcional)</label><input id="fr" value="${val('fr')}">
    <div class="geo${geo?' ok':''}">${geo?`${I('chk')}<span>Localização anexada (±${Math.round(geo.acc||0)} m)</span><button class="b" data-geo="x" style="padding:6px 12px;min-height:32px">Remover</button>`:`<button class="b" data-geo="get" style="min-height:36px">${I('pin')}Compartilhar localização</button><span style="color:var(--mut);font-size:.8rem">opcional</span><small>Se enviar, você verá o ponto no mapa do pedido após confirmar.</small>`}</div>`:''}</div>
    <div class="ck-step"><div class="ck-stitle"><i class="ck-num">3</i>Pagamento ${tipo==='delivery'?'na entrega':'na retirada'}</div>
-   <label for="fpag">Forma de pagamento</label><select id="fpag"><option value="">Selecione a forma de pagamento</option>${['Dinheiro','Pix','Débito','Crédito'].map(p=>`<option value="${p}"${pag===p?' selected':''}>${p}</option>`).join('')}</select>
+   <label for="fpag">Forma de pagamento</label><select id="fpag"><option value="">Selecione a forma de pagamento</option>${pc.enabledMethods.map(p=>`<option value="${esc(p)}"${pag===p?' selected':''}>${esc(p)}</option>`).join('')}</select>
+   ${(pag==='Crédito'||pag==='Débito')&&pc.requireCardBrand?`<label for="fband">Bandeira do cartão</label><select id="fband"><option value="">Escolha a bandeira</option>${brandList.map(b=>`<option value="${esc(b)}"${band===b?' selected':''}>${esc(b)}</option>`).join('')}</select>`:''}
    ${pag==='Dinheiro'?`<label for="ftroco">Troco para quanto? (opcional)</label><input id="ftroco" inputmode="decimal" placeholder="Ex.: 50,00" value="${val('ftroco')}">`:''}
-   ${pag==='Pix'&&D.cfg.pix?'<div class="aviso" style="margin-top:10px">A chave Pix aparecerá logo após enviar o pedido.</div>':''}
+   ${pag==='Pix'&&pixKey?'<div class="aviso" style="margin-top:10px">A chave Pix aparecerá logo após enviar o pedido.</div>':''}
+   ${(pag==='PicPay'||pag==='Link de pagamento')?'<div class="aviso" style="margin-top:10px">O link para pagamento aparecerá logo após enviar o pedido.</div>':''}
+   ${pag==='WhatsApp Pay'&&pc.carteiras&&pc.carteiras.whatsappPayPhone?`<div class="aviso" style="margin-top:10px">Pagamento via WhatsApp Pay (${esc(pc.carteiras.whatsappPayPhone)}) será exibido após enviar.</div>`:''}
    <label for="fobs">Observações do pedido (opcional)</label><textarea id="fobs" rows="2">${val('fobs')}</textarea></div>
-   <div style="margin-top:14px"><div class="sum"><span>Itens</span><span>${brl(t)}</span></div>${tipo==='delivery'?`<div class="sum"><span>Entrega</span><span>${fbv?brl(tx):'escolha o bairro'}</span></div>`:''}<div class="sum t"><span>Total</span><b>${brl(t+tx)}</b></div></div>
+   <div style="margin-top:14px"><div class="sum"><span>Itens</span><span>${brl(t)}</span></div>${tipo==='delivery'?`<div class="sum"><span>Entrega</span><span>${fbv?brl(tx):'escolha o bairro'}</span></div>`:''}${acr.total>0?`<div class="sum"><span>Acréscimo${acr.nomes.length?' ('+esc(acr.nomes.join(', '))+')':''}</span><span>+${brl(acr.total)}</span></div>`:''}${dsc>0?`<div class="sum" style="color:var(--g)"><span>Desconto (${esc(pag)})</span><span>−${brl(dsc)}</span></div>`:''}<div class="sum t"><span>Total</span><b>${brl(totGeral)}</b></div></div>
    <p class="err" id="err">${esc(msg||'')}</p></div>
    <div class="df"><button class="b" data-x>Voltar</button><button class="b p" data-send ${aberta()&&cart.length?'':'disabled'}>${aberta()?'Enviar pedido':'Loja fechada'}</button></div>`;
 }
@@ -368,7 +459,28 @@ $('#scBody').onclick=e=>{
   ckIdem=null;const i=+b.dataset.sci,l=cart[i];if(!l)return;
   l.qtd+= +b.dataset.scd;if(l.qtd<1)cart.splice(i,1);render();
 };
-$('#ckdlg').onchange=e=>{if(e.target.id==='fb')desenhaCk();else if(e.target.id==='fpag'){ckIdem=null;pag=e.target.value;desenhaCk()}};
+function reportAbandonedCart(){
+  if(!cart.length)return;
+  const nome=($('#fn')?$('#fn').value:'')||(ld('ol_cli')||{}).nome||'';
+  const tel=($('#ft')?$('#ft').value:'')||(ld('ol_cli')||{}).tel||'';
+  const itens=cart.slice(0,50).map(l=>{const x=linha(l);return{nome:String(x.nome||'Item').slice(0,80),qtd:l.qtd,preco:+x.preco||0}});
+  const sub=subtotal();
+  if(abnTimer)clearTimeout(abnTimer);
+  abnTimer=setTimeout(async()=>{
+    try{
+      await sb.rpc('pdv_registrar_carrinho_abandonado',{
+        p_sessao_id:getSessId(),
+        p_cliente_nome:String(nome).trim().slice(0,80),
+        p_cliente_tel:String(tel).trim().slice(0,30),
+        p_itens:itens,
+        p_subtotal:sub,
+        p_dispositivo:detectDev()
+      });
+    }catch(e){}
+  },600);
+}
+$('#ckdlg').addEventListener('cancel',()=>{reportAbandonedCart()});
+$('#ckdlg').onchange=e=>{if(e.target.id==='fb')desenhaCk();else if(e.target.id==='fpag'){ckIdem=null;pag=e.target.value;band='';desenhaCk()}else if(e.target.id==='fband'){ckIdem=null;band=e.target.value;desenhaCk()}};
 $('#ckdlg').onclick=async e=>{
   const s=e.target.closest('[data-i]'),t=e.target.closest('[data-t]'),gg=e.target.closest('[data-geo]');
   if(s){ckIdem=null;const l=cart[+s.dataset.i];l.qtd+= +s.dataset.d;if(l.qtd<1)cart.splice(+s.dataset.i,1);render();if(!cart.length){$('#ckdlg').close();return}desenhaCk();return}
@@ -380,27 +492,33 @@ $('#ckdlg').onclick=async e=>{
     navigator.geolocation.getCurrentPosition(p=>{geo={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};desenhaCk()},()=>desenhaCk('Não consegui pegar a localização. Permita o acesso no navegador e tente de novo.'),{enableHighAccuracy:true,timeout:15000});
     return;
   }
-  if(e.target.closest('[data-x]')||e.target===$('#ckdlg')){$('#ckdlg').close();return}
+  if(e.target.closest('[data-x]')||e.target===$('#ckdlg')){reportAbandonedCart();$('#ckdlg').close();return}
   if(e.target.closest('[data-send]')){
     const nome=$('#fn').value.trim(),tel=$('#ft').value.replace(/\D/g,''),del=tipo==='delivery';
     const end=del?$('#fe').value.trim():'',bai=del?$('#fb').value:'';
     if(nome.length<2)return desenhaCk('Informe seu nome.');if(tel.length<10)return desenhaCk('Informe um telefone com DDD.');
     if(del&&end.length<4)return desenhaCk('Informe o endereço de entrega.');if(del&&!bai)return desenhaCk('Escolha o bairro.');
+    const pc=pagCfg();
     if(!pag)return desenhaCk('Escolha a forma de pagamento.');
-    if(+D.cfg.pedido_minimo>0&&subtotal()<+D.cfg.pedido_minimo)return desenhaCk('Pedido mínimo: '+brl(D.cfg.pedido_minimo)+'.');
-    const trocoVal=pag==='Dinheiro'?parseFloat(String($('#ftroco')?$('#ftroco').value:'').replace(/\./g,'').replace(',','.'))||0:0;
-    if(pag==='Dinheiro'&&trocoVal>0&&trocoVal<subtotal()+taxa(bai))return desenhaCk('O troco informado deve ser maior ou igual ao total do pedido.');
+    if((pag==='Crédito'||pag==='Débito')&&pc.requireCardBrand&&!band)return desenhaCk('Escolha a bandeira do cartão.');
+    const minGlobal=+D.cfg.pedido_minimo||0,baiObj=del?D.bai.find(x=>x.id===bai):null,minBai=baiObj?Math.max(0,+baiObj.valor_minimo||0):0,minEff=Math.max(minGlobal,minBai);
+    if(minEff>0&&subtotal()<minEff)return desenhaCk((minBai>minGlobal?'Pedido mínimo para este bairro: ':'Pedido mínimo: ')+brl(minEff)+'.');
+    const subV=subtotal(),totalLiq=Math.max(0,subV+taxa(bai)+acresPag(subV).total-descPag(subV));
+    const trocoRaw=String($('#ftroco')?$('#ftroco').value:'').trim();
+    const trocoVal=pag==='Dinheiro'?(parseFloat(trocoRaw.includes(',')?trocoRaw.replace(/\./g,'').replace(',','.'):trocoRaw)||0):0;
+    if(pag==='Dinheiro'&&trocoVal>0&&trocoVal<totalLiq)return desenhaCk('O troco informado deve ser maior ou igual ao total do pedido.');
     if(!ckIdem)ckIdem=uid();
+    if(abnTimer){clearTimeout(abnTimer);abnTimer=null}
     const b=e.target.closest('[data-send]');b.disabled=true;b.textContent='Enviando…';
-    const p={tipo,cliente:nome,tel:$('#ft').value.trim(),endereco:end,bairro_id:bai||null,referencia:del?$('#fr').value.trim():'',pag,
-      troco:trocoVal,obs:$('#fobs').value.trim(),idem_key:ckIdem,
+    const p={tipo,cliente:nome,tel:$('#ft').value.trim(),endereco:end,bairro_id:bai||null,referencia:del?$('#fr').value.trim():'',pag,bandeira:band,
+      troco:trocoVal,obs:$('#fobs').value.trim(),idem_key:ckIdem,dispositivo:detectDev(),sessao_id:getSessId(),
       ...(del&&geo?{lat:geo.lat,lng:geo.lng}:{}),
       itens:cart.map(l=>({produto_id:l.pid,qtd:l.qtd,var_id:l.varId||null,adds:Object.entries(l.adds).flatMap(([id,n])=>Array(n).fill(id)),obs:l.obs}))};
     const{data,error}=await sb.rpc('pdv_criar_pedido_online',{p});
     if(error||!data||!data.id){desenhaCk((error&&error.message)||'Não foi possível enviar. Tente de novo.');return}
     ckIdem=null;
     sv('ol_cli',{nome,tel:$('#ft').value.trim(),end,bai});sv('ol_ult',{id:data.id,num:data.num,t:Date.now()});
-    cart=[];pag='';geo=null;$('#ckdlg').close();abreTrack(data.id);
+    cart=[];pag='';band='';geo=null;$('#ckdlg').close();abreTrack(data.id);
   }
 };
 
@@ -439,6 +557,10 @@ function pintaTrack(s,id){
   const etaTxt=st<2&&(+D.cfg[del?'tempo_entrega':'tempo_retirada']>0)?`Previsão: ~${D.cfg[del?'tempo_entrega':'tempo_retirada']} min · `:'';
   const temMapa=del&&st<4&&s.lat!=null&&s.lng!=null;
   const z=zapNum();
+  const pc=pagCfg(),pixKey=(pc.pix&&pc.pix.chave)||D.cfg.pix||'',pixDesc=(pc.pix&&pc.pix.descricao)||'';
+  const payExtUrl=s.pag==='PicPay'?safeWebUrl(pc.carteiras&&pc.carteiras.picpayLink):s.pag==='Link de pagamento'?safeWebUrl(pc.carteiras&&pc.carteiras.paymentLinkUrl):'';
+  const wapNum=s.pag==='WhatsApp Pay'&&pc.carteiras&&pc.carteiras.whatsappPayPhone?String(pc.carteiras.whatsappPayPhone).replace(/\D/g,''):'';
+  const wapPayUrl=wapNum?'https://wa.me/'+(wapNum.length<=11?'55'+wapNum:wapNum)+'?text='+encodeURIComponent('Olá! Pagamento via WhatsApp Pay do pedido #'+s.num):'';
   $('#track').innerHTML=`<div class="hd"><div class="num">#${esc(s.num)}</div><h2>${tit}</h2><p>${st===4?'Fale com a loja se tiver dúvidas.':etaTxt+'Esta página se atualiza sozinha.'}</p></div>
    ${st===4?'':`<ol class="tl">${Lsteps.map((x,i)=>`<li class="${i<cur?'done':i===cur?'cur':'idle'}"><div class="dot">${i<cur?I('chk'):''}</div><div><b>${x[0]}</b>${i<=cur?`<span>${x[1]}</span>`:''}</div></li>`).join('')}</ol>`}
    ${temMapa?`<div class="card"><div class="maphd"><h3>Localização do pedido</h3><small>${s.loja_lat!=null&&s.loja_lng!=null?'Loja → Entrega informada':'Localização informada'}</small></div><div id="trkmap"></div></div>`:''}
@@ -449,11 +571,13 @@ function pintaTrack(s,id){
     <div class="it" style="font-weight:800;border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><span>Total · ${esc(s.pag||'')}</span><span style="color:var(--g)">${brl(total)}</span></div>
     ${s.pag==='Dinheiro'&&+s.troco>0?`<div class="it" style="color:var(--mut);font-size:.84rem"><span>Troco para ${brl(s.troco)}</span><span>Devolver ${brl(Math.max(0,+s.troco-total))}</span></div>`:''}
    </div>
-   ${s.pag==='Pix'&&D.cfg.pix&&st<3?`<div class="card"><h3>Pagamento por Pix</h3><div style="font-weight:800;font-size:1.05rem;word-break:break-all">${esc(D.cfg.pix)}</div><button class="b" id="cpx" style="margin-top:10px">Copiar chave Pix</button></div>`:''}
-   <div class="acts">${z?`<a class="b zap big" target="_blank" rel="noopener" href="https://wa.me/${z}?text=${encodeURIComponent('Olá! Sobre o meu pedido #'+s.num+' ('+(s.cliente||'')+').')}">${I('zap')}Falar com a loja no WhatsApp</a>`:''}
+   ${s.pag==='Pix'&&pixKey&&st<3?`<div class="card"><h3>Pagamento por Pix</h3><div style="font-weight:800;font-size:1.05rem;word-break:break-all">${esc(pixKey)}</div>${pixDesc?`<div style="color:var(--mut);font-size:.84rem;margin-top:4px">${esc(pixDesc)}</div>`:''}<button class="b" id="cpx" style="margin-top:10px">Copiar chave Pix</button></div>`:''}
+   ${payExtUrl&&st<3?`<div class="card"><h3>Pagamento digital</h3><a class="b p" target="_blank" rel="noopener noreferrer" href="${esc(payExtUrl)}">Pagar via ${esc(s.pag)}</a></div>`:''}
+   ${s.pag==='WhatsApp Pay'&&pc.carteiras&&pc.carteiras.whatsappPayPhone&&st<3?`<div class="card"><h3>WhatsApp Pay</h3><div style="font-weight:700;margin-bottom:8px">${esc(pc.carteiras.whatsappPayPhone)}</div>${wapPayUrl?`<a class="b zap" target="_blank" rel="noopener noreferrer" href="${esc(wapPayUrl)}">${I('zap')}Abrir WhatsApp Pay</a>`:''}</div>`:''}
+   <div class="acts">${z?`<a class="b zap big" target="_blank" rel="noopener noreferrer" href="https://wa.me/${z}?text=${encodeURIComponent('Olá! Sobre o meu pedido #'+s.num+' ('+(s.cliente||'')+').')}">${I('zap')}Falar com a loja no WhatsApp</a>`:''}
     <button class="b" id="clk">Copiar link de acompanhamento</button><button class="b p big" id="novo">${st>=3?'Fazer novo pedido':'Voltar ao cardápio'}</button></div>`;
   if(temMapa)drawTrkMap(s);
-  const c=$('#cpx');if(c)c.onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(String(D.cfg.pix)).then(()=>c.textContent='Chave copiada ✓');
+  const c=$('#cpx');if(c)c.onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(String(pixKey)).then(()=>c.textContent='Chave copiada ✓');
   $('#clk').onclick=e=>navigator.clipboard&&navigator.clipboard.writeText(trkUrl(id)).then(()=>e.target.textContent='Link copiado ✓');
   $('#novo').onclick=()=>{clearInterval(tm);clearTrkMap();lastTrkSig='';history.replaceState(null,'',location.pathname);$('#track').hidden=true;$('#home').hidden=false;render();banner()};
   if(st>=3)clearInterval(tm);
