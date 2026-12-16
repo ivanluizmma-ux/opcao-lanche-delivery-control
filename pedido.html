@@ -296,7 +296,7 @@ async function load(){
       sb.from('pdv_categorias').select('id,nome,ordem,imagem,disp').order('ordem'),
       sb.from('pdv_produtos').select('id,nome,preco,cat_id,disp,vars,grupos,imagem,descricao,ordem').order('ordem'),
       sb.from('pdv_grupos').select('id,nome,itens,tipo,minimo,maximo,disp,ordem').order('ordem'),
-      sb.from('pdv_bairros').select('id,nome,taxa,taxa_dinamica,valor_minimo,estimativa_min,ativo,observacao').order('nome'),
+      sb.from('pdv_bairros').select('id,nome,tipo_local,taxa,taxa_dinamica,valor_minimo,estimativa_min,ativo,observacao').order('nome'),
       sb.from('pdv_config').select('chave,valor'),
       sb.from('pdv_acrescimos').select('id,nome,descricao,tipo_valor,valor,forma_pagamento,bandeira').eq('ativo',true).eq('usar_site',true)
     ]);
@@ -369,7 +369,9 @@ function linha(l){
 const subtotal=()=>cart.reduce((s,l)=>s+linha(l).preco*l.qtd,0);
 const dynOn=()=>[true,'true'].includes(D.cfg.taxa_dinamica_ativa);
 const taxaBairro=b=>b?Math.max(0,+b.taxa||0)+(dynOn()?Math.max(0,+b.taxa_dinamica||0):0):0;
-const taxa=bid=>tipo==='delivery'?taxaBairro(D.bai.find(b=>b.id===bid)):0;
+const zonaPorTipo=tp=>D.bai.filter(b=>(b.tipo_local||'bairro')===tp);
+const zonaEfetiva=(baiId,conjId,condId)=>D.bai.find(b=>b.id===condId)||D.bai.find(b=>b.id===conjId)||D.bai.find(b=>b.id===baiId)||null;
+const taxa=(baiId,conjId,condId)=>tipo==='delivery'?taxaBairro(zonaEfetiva(baiId,conjId,condId)):0;
 function poe(l){ckIdem=null;const k=JSON.stringify([l.pid,l.varId,l.adds,l.obs]),e=cart.find(x=>JSON.stringify([x.pid,x.varId,x.adds,x.obs])===k);if(e)e.qtd+=l.qtd;else cart.push(l);render()}
 
 /* opções do produto */
@@ -422,9 +424,12 @@ function desenhaCk(msg){
   const brandList=pag==='Crédito'?(pc.creditBrands&&pc.creditBrands.length?pc.creditBrands:['Mastercard','Visa','Elo']):pag==='Débito'?(pc.debitBrands&&pc.debitBrands.length?pc.debitBrands:['Mastercard','Visa','Elo']):[];
   if(band&&!brandList.includes(band))band='';
   const me=ld('ol_cli')||{},t=subtotal();
-  const keep=['fn','ft','fe','fr','ftroco','fobs'].reduce((o,i)=>{const x=$('#'+i);if(x)o[i]=x.value;return o},{}),fbv=($('#fb')||{}).value||me.bai||'',tx=taxa(fbv);
+  const keep=['fn','ft','fe','fr','ftroco','fobs'].reduce((o,i)=>{const x=$('#'+i);if(x)o[i]=x.value;return o},{}),fbv=($('#fb')||{}).value||me.bai||'',fcv=($('#fconj')?$('#fconj').value:(me.conj||'')),fdv=($('#fcond')?$('#fcond').value:(me.cond||''));
+  const bairrosOpt=zonaPorTipo('bairro'),conjsOpt=zonaPorTipo('conjunto'),condsOpt=zonaPorTipo('condominio');
+  const listaBairros=bairrosOpt.length?bairrosOpt:D.bai;
+  const effSel=zonaEfetiva(fbv,fcv,fdv),tx=taxa(fbv,fcv,fdv);
   const acr=acresPag(t),dsc=descPag(t),totGeral=Math.max(0,t+tx+acr.total-dsc);
-  const baiSel=D.bai.find(b=>b.id===fbv),dynApplied=tipo==='delivery'&&dynOn()&&baiSel&&+baiSel.taxa_dinamica>0;
+  const dynApplied=tipo==='delivery'&&dynOn()&&effSel&&+effSel.taxa_dinamica>0;
   const pixKey=(pc.pix&&pc.pix.chave)||D.cfg.pix||'';
   const val=(i,d)=>esc(keep[i]!==undefined?keep[i]:(d||''));
   $('#ckdlg').innerHTML=`<div class="dh"><h2>Finalizar pedido</h2><small class="h" style="color:var(--mut)">${cart.reduce((s,l)=>s+l.qtd,0)} itens · ${brl(t)}</small></div><div class="db">
@@ -435,9 +440,11 @@ function desenhaCk(msg){
    <label for="fn">Seu nome</label><input id="fn" autocomplete="name" value="${val('fn',me.nome)}">
    <label for="ft">WhatsApp / telefone</label><input id="ft" inputmode="tel" autocomplete="tel" placeholder="92 99999-9999" value="${val('ft',me.tel)}">
    ${tipo==='delivery'?`<label for="fe">Endereço (rua e número)</label><input id="fe" autocomplete="street-address" value="${val('fe',me.end)}">
-   <label for="fb">Bairro</label><select id="fb"><option value="">Escolha o bairro</option>${D.bai.map(b=>`<option value="${b.id}"${fbv===b.id?' selected':''}>${esc(b.nome)} · entrega ${brl(taxaBairro(b))}${+b.estimativa_min>0?' · ~'+b.estimativa_min+' min':''}</option>`).join('')}</select>
-   ${baiSel&&+baiSel.valor_minimo>0?`<small style="display:block;color:var(--mut);margin-top:4px">Pedido mínimo para este bairro: ${brl(baiSel.valor_minimo)}</small>`:''}
-   ${dynApplied?`<small style="display:block;color:var(--mut);margin-top:4px">Inclui taxa dinâmica de ${brl(baiSel.taxa_dinamica)}</small>`:''}
+   <label for="fb">Bairro</label><select id="fb"><option value="">Escolha o bairro</option>${listaBairros.map(b=>`<option value="${b.id}"${fbv===b.id?' selected':''}>${esc(b.nome)} · ${brl(taxaBairro(b))}${+b.estimativa_min>0?' · ~'+b.estimativa_min+' min':''}</option>`).join('')}</select>
+   ${conjsOpt.length?`<label for="fconj">Conjunto (opcional)</label><select id="fconj"><option value="">Nenhum conjunto</option>${conjsOpt.map(b=>`<option value="${b.id}"${fcv===b.id?' selected':''}>${esc(b.nome)} · ${brl(taxaBairro(b))}</option>`).join('')}</select>`:''}
+   ${condsOpt.length?`<label for="fcond">Condomínio (opcional)</label><select id="fcond"><option value="">Nenhum condomínio</option>${condsOpt.map(b=>`<option value="${b.id}"${fdv===b.id?' selected':''}>${esc(b.nome)} · ${brl(taxaBairro(b))}</option>`).join('')}</select>`:''}
+   ${effSel&&+effSel.valor_minimo>0?`<small style="display:block;color:var(--mut);margin-top:4px">Pedido mínimo para este local (${esc(effSel.nome)}): ${brl(effSel.valor_minimo)}</small>`:''}
+   ${dynApplied?`<small style="display:block;color:var(--mut);margin-top:4px">Inclui taxa dinâmica de ${brl(effSel.taxa_dinamica)}</small>`:''}
    <label for="fr">Ponto de referência (opcional)</label><input id="fr" value="${val('fr')}">
    <div class="geo${geo?' ok':''}">${geo?`${I('chk')}<span>Localização anexada (±${Math.round(geo.acc||0)} m)</span><button class="b" data-geo="x" style="padding:6px 12px;min-height:32px">Remover</button>`:`<button class="b" data-geo="get" style="min-height:36px">${I('pin')}Compartilhar localização</button><span style="color:var(--mut);font-size:.8rem">opcional</span><small>Se enviar, você verá o ponto no mapa do pedido após confirmar.</small>`}</div>`:''}</div>
    <div class="ck-step"><div class="ck-stitle"><i class="ck-num">3</i>Pagamento ${tipo==='delivery'?'na entrega':'na retirada'}</div>
@@ -448,7 +455,7 @@ function desenhaCk(msg){
    ${(pag==='PicPay'||pag==='Link de pagamento')?'<div class="aviso" style="margin-top:10px">O link para pagamento aparecerá logo após enviar o pedido.</div>':''}
    ${pag==='WhatsApp Pay'&&pc.carteiras&&pc.carteiras.whatsappPayPhone?`<div class="aviso" style="margin-top:10px">Pagamento via WhatsApp Pay (${esc(pc.carteiras.whatsappPayPhone)}) será exibido após enviar.</div>`:''}
    <label for="fobs">Observações do pedido (opcional)</label><textarea id="fobs" rows="2">${val('fobs')}</textarea></div>
-   <div style="margin-top:14px"><div class="sum"><span>Itens</span><span>${brl(t)}</span></div>${tipo==='delivery'?`<div class="sum"><span>Entrega</span><span>${fbv?brl(tx):'escolha o bairro'}</span></div>`:''}${acr.total>0?`<div class="sum"><span>Acréscimo${acr.nomes.length?' ('+esc(acr.nomes.join(', '))+')':''}</span><span>+${brl(acr.total)}</span></div>`:''}${dsc>0?`<div class="sum" style="color:var(--g)"><span>Desconto (${esc(pag)})</span><span>−${brl(dsc)}</span></div>`:''}<div class="sum t"><span>Total</span><b>${brl(totGeral)}</b></div></div>
+   <div style="margin-top:14px"><div class="sum"><span>Itens</span><span>${brl(t)}</span></div>${tipo==='delivery'?`<div class="sum"><span>Entrega${effSel?' ('+esc(effSel.nome)+')':''}</span><span>${effSel?brl(tx):'escolha o bairro'}</span></div>`:''}${acr.total>0?`<div class="sum"><span>Acréscimo${acr.nomes.length?' ('+esc(acr.nomes.join(', '))+')':''}</span><span>+${brl(acr.total)}</span></div>`:''}${dsc>0?`<div class="sum" style="color:var(--g)"><span>Desconto (${esc(pag)})</span><span>−${brl(dsc)}</span></div>`:''}<div class="sum t"><span>Total</span><b>${brl(totGeral)}</b></div></div>
    <p class="err" id="err">${esc(msg||'')}</p></div>
    <div class="df"><button class="b" data-x>Voltar</button><button class="b p" data-send ${aberta()&&cart.length?'':'disabled'}>${aberta()?'Enviar pedido':'Loja fechada'}</button></div>`;
 }
@@ -480,7 +487,7 @@ function reportAbandonedCart(){
   },600);
 }
 $('#ckdlg').addEventListener('cancel',()=>{reportAbandonedCart()});
-$('#ckdlg').onchange=e=>{if(e.target.id==='fb')desenhaCk();else if(e.target.id==='fpag'){ckIdem=null;pag=e.target.value;band='';desenhaCk()}else if(e.target.id==='fband'){ckIdem=null;band=e.target.value;desenhaCk()}};
+$('#ckdlg').onchange=e=>{if(['fb','fconj','fcond'].includes(e.target.id))desenhaCk();else if(e.target.id==='fpag'){ckIdem=null;pag=e.target.value;band='';desenhaCk()}else if(e.target.id==='fband'){ckIdem=null;band=e.target.value;desenhaCk()}};
 $('#ckdlg').onclick=async e=>{
   const s=e.target.closest('[data-i]'),t=e.target.closest('[data-t]'),gg=e.target.closest('[data-geo]');
   if(s){ckIdem=null;const l=cart[+s.dataset.i];l.qtd+= +s.dataset.d;if(l.qtd<1)cart.splice(+s.dataset.i,1);render();if(!cart.length){$('#ckdlg').close();return}desenhaCk();return}
@@ -495,29 +502,29 @@ $('#ckdlg').onclick=async e=>{
   if(e.target.closest('[data-x]')||e.target===$('#ckdlg')){reportAbandonedCart();$('#ckdlg').close();return}
   if(e.target.closest('[data-send]')){
     const nome=$('#fn').value.trim(),tel=$('#ft').value.replace(/\D/g,''),del=tipo==='delivery';
-    const end=del?$('#fe').value.trim():'',bai=del?$('#fb').value:'';
+    const end=del?$('#fe').value.trim():'',bai=del?$('#fb').value:'',conj=del&&$('#fconj')?$('#fconj').value:'',cond=del&&$('#fcond')?$('#fcond').value:'';
     if(nome.length<2)return desenhaCk('Informe seu nome.');if(tel.length<10)return desenhaCk('Informe um telefone com DDD.');
     if(del&&end.length<4)return desenhaCk('Informe o endereço de entrega.');if(del&&!bai)return desenhaCk('Escolha o bairro.');
     const pc=pagCfg();
     if(!pag)return desenhaCk('Escolha a forma de pagamento.');
     if((pag==='Crédito'||pag==='Débito')&&pc.requireCardBrand&&!band)return desenhaCk('Escolha a bandeira do cartão.');
-    const minGlobal=+D.cfg.pedido_minimo||0,baiObj=del?D.bai.find(x=>x.id===bai):null,minBai=baiObj?Math.max(0,+baiObj.valor_minimo||0):0,minEff=Math.max(minGlobal,minBai);
-    if(minEff>0&&subtotal()<minEff)return desenhaCk((minBai>minGlobal?'Pedido mínimo para este bairro: ':'Pedido mínimo: ')+brl(minEff)+'.');
-    const subV=subtotal(),totalLiq=Math.max(0,subV+taxa(bai)+acresPag(subV).total-descPag(subV));
+    const minGlobal=+D.cfg.pedido_minimo||0,effObj=del?zonaEfetiva(bai,conj,cond):null,minBai=effObj?Math.max(0,+effObj.valor_minimo||0):0,minEff=Math.max(minGlobal,minBai);
+    if(minEff>0&&subtotal()<minEff)return desenhaCk((minBai>minGlobal?'Pedido mínimo para este local: ':'Pedido mínimo: ')+brl(minEff)+'.');
+    const subV=subtotal(),totalLiq=Math.max(0,subV+taxa(bai,conj,cond)+acresPag(subV).total-descPag(subV));
     const trocoRaw=String($('#ftroco')?$('#ftroco').value:'').trim();
     const trocoVal=pag==='Dinheiro'?(parseFloat(trocoRaw.includes(',')?trocoRaw.replace(/\./g,'').replace(',','.'):trocoRaw)||0):0;
     if(pag==='Dinheiro'&&trocoVal>0&&trocoVal<totalLiq)return desenhaCk('O troco informado deve ser maior ou igual ao total do pedido.');
     if(!ckIdem)ckIdem=uid();
     if(abnTimer){clearTimeout(abnTimer);abnTimer=null}
     const b=e.target.closest('[data-send]');b.disabled=true;b.textContent='Enviando…';
-    const p={tipo,cliente:nome,tel:$('#ft').value.trim(),endereco:end,bairro_id:bai||null,referencia:del?$('#fr').value.trim():'',pag,bandeira:band,
+    const p={tipo,cliente:nome,tel:$('#ft').value.trim(),endereco:end,bairro_id:bai||null,conjunto_id:conj||null,condominio_id:cond||null,referencia:del?$('#fr').value.trim():'',pag,bandeira:band,
       troco:trocoVal,obs:$('#fobs').value.trim(),idem_key:ckIdem,dispositivo:detectDev(),sessao_id:getSessId(),
       ...(del&&geo?{lat:geo.lat,lng:geo.lng}:{}),
       itens:cart.map(l=>({produto_id:l.pid,qtd:l.qtd,var_id:l.varId||null,adds:Object.entries(l.adds).flatMap(([id,n])=>Array(n).fill(id)),obs:l.obs}))};
     const{data,error}=await sb.rpc('pdv_criar_pedido_online',{p});
     if(error||!data||!data.id){desenhaCk((error&&error.message)||'Não foi possível enviar. Tente de novo.');return}
     ckIdem=null;
-    sv('ol_cli',{nome,tel:$('#ft').value.trim(),end,bai});sv('ol_ult',{id:data.id,num:data.num,t:Date.now()});
+    sv('ol_cli',{nome,tel:$('#ft').value.trim(),end,bai,conj,cond});sv('ol_ult',{id:data.id,num:data.num,t:Date.now()});
     cart=[];pag='';band='';geo=null;$('#ckdlg').close();abreTrack(data.id);
   }
 };
