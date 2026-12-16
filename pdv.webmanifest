@@ -1,8 +1,8 @@
 {
  "name": "Opção Lanche · PDV",
  "short_name": "PDV",
- "start_url": "./index.html",
- "scope": "./",
+ "start_url": "/opcao-lanche-delivery-control/",
+ "scope": "/opcao-lanche-delivery-control/",
  "icons": [
   {
    "src": "android-chrome-192x192.png",

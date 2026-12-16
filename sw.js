@@ -1,4 +1,4 @@
-const CACHE = 'ol-pwa-v7';
+const CACHE = 'ol-pwa-v8';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
