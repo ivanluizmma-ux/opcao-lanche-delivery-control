@@ -89,7 +89,10 @@ const TILE_OPTS={maxZoom:19,attribution:useGeo?'Powered by <a href="https://www.
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{detectSessionInUrl:false}});
 
 /* Status iguais aos do CompraAgora */
-const ST={preparo:['Em preparo','#d97706'],rota:['Em rota de entrega','#0891b2'],finalizado:['Pedido finalizado','#9ca3af']};
+const ST={preparo:['Em preparo','#d97706'],rota:['Em rota de entrega','#0891b2'],finalizado:['Pedido finalizado','#9ca3af'],cancelado:['Cancelado','#dc2626']};
+const isCanc=o=>/^CANCELADO\b/i.test(String(o&&o.obs||'').trim());
+const effStatus=o=>isCanc(o)?'cancelado':(o&&o.status);
+const isLocked=o=>['finalizado','cancelado'].includes(effStatus(o));
 const RST={rascunho:'Rascunho',confirmada:'Confirmada',andamento:'Em andamento',finalizada:'Finalizada',cancelada:'Cancelada'};
 const ACTIVE=['rascunho','confirmada','andamento'];
 let LOJA={end:'',lat:-3.1019,lng:-60.0250};
@@ -247,7 +250,7 @@ function saveLoja(){BASE=[LOJA.lat,LOJA.lng];queue(async()=>{const {error}=await
   mk=L.layerGroup().addTo(map);rl=L.layerGroup().addTo(map);
   lojaMk=L.marker(BASE,{draggable:true,icon:L.divIcon({className:'',html:'<div class="num" style="background:#0f766e">L</div>',iconSize:[26,26]})}).addTo(map).bindTooltip('Loja (arraste para ajustar)');
   lojaMk.on('dragend',()=>{const q2=lojaMk.getLatLng();LOJA.lat=q2.lat;LOJA.lng=q2.lng;saveLoja();render()});
-  document.getElementById('leg').innerHTML=Object.keys(ST).filter(k=>k!=='finalizado').map(k=>`<div><s style="background:${ST[k][1]}"></s>${ST[k][0]}</div>`).join('')+'<div style="color:#5b6b79;margin-top:3px">Finalizados saem do mapa</div>';
+  document.getElementById('leg').innerHTML=Object.keys(ST).filter(k=>k!=='finalizado'&&k!=='cancelado').map(k=>`<div><s style="background:${ST[k][1]}"></s>${ST[k][0]}</div>`).join('')+'<div style="color:#5b6b79;margin-top:3px">Finalizados e cancelados saem do mapa</div>';
   new ResizeObserver(()=>map.invalidateSize()).observe(document.getElementById('mapwrap'));
   map.on('click',e=>{if(settingLoja){LOJA.lat=e.latlng.lat;LOJA.lng=e.latlng.lng;settingLoja=false;saveLoja();lojaMk.setLatLng(e.latlng);render();return}if(!fixing)return;const o=O(fixing);fixing=null;if(!o){render();return}o.lat=e.latlng.lat;o.lng=e.latlng.lng;o.pend=false;save();render();flash(o)});
   setTimeout(()=>map.invalidateSize(),200);
@@ -283,25 +286,28 @@ function saveLoja(){BASE=[LOJA.lat,LOJA.lng];queue(async()=>{const {error}=await
  }
  function renderList(){
   const ql=q.toLowerCase();
-  const L2=S.orders.filter(o=>(fil==='todos'||(fil===''?o.status!=='finalizado':o.status===fil))&&(!ql||[o.nome,o.num,o.end,o.bairro].join(' ').toLowerCase().includes(ql)));
+  const L2=S.orders.filter(o=>{const es=effStatus(o);return (fil==='todos'||(fil===''?o.status!=='finalizado':es===fil))&&(!ql||[o.nome,o.num,o.end,o.bairro].join(' ').toLowerCase().includes(ql))});
   const selFree=[...sel].filter(id=>O(id)&&free(O(id)));
   document.getElementById('pane').innerHTML=`<div class="tools"><input id="qs" placeholder="Buscar nome, nº, endereço, bairro" value="${esc(q)}">
    <select id="fs"><option value="">Ativos (preparo + em rota)</option>${Object.keys(ST).map(k=>`<option value="${k}" ${fil===k?'selected':''}>${ST[k][0]}</option>`).join('')}<option value="todos" ${fil==='todos'?'selected':''}>Todos</option></select></div>
    <div class="rt"><b>Montar rota</b> (${selFree.length} pedido(s))
    <div class="row"><select id="sd"><option value="">Escolher entregador</option>${activeDrivers().map(d=>`<option value="${d.id}">${esc(d.nome)}</option>`).join('')}</select>
    <button class="p" id="bMk" ${selFree.length?'':'disabled'}>Criar rota</button><button id="bCl" ${sel.size?'':'disabled'}>Limpar seleção</button></div></div>
-   ${L2.length?L2.map(o=>`<div class="o ${sel.has(o.id)?'sel':''} ${act===o.id?'act':''}" data-o="${esc(o.id)}">
+   ${L2.length?L2.map(o=>{const es=effStatus(o),lk=isLocked(o);return `<div class="o ${sel.has(o.id)?'sel':''} ${act===o.id?'act':''}" data-o="${esc(o.id)}">
     <input type="checkbox" ${sel.has(o.id)?'checked':''} ${free(o)?'':'disabled'} data-c="${esc(o.id)}">
-    <div><b>#${esc(o.num)} ${esc(o.nome)}</b> ${badge(o.status)} ${o.pend?'<span class="pend">localização pendente</span>':''}${o.obs&&o.status!=='finalizado'?' <span class="pend">⚠ problema</span>':''}<br>
-    <small>${esc(o.bairro)} · ${esc(o.hora)}${o.routeId?' · Rota '+esc(o.routeId):''}${o.driver?' · '+esc(drvName(o.driver)):''}</small><br><small>${esc(o.itens)}</small></div></div>`).join(''):'<div class="empty">Nenhum pedido encontrado.</div>'}`;
+    <div><b>#${esc(o.num)} ${esc(o.nome)}</b> ${badge(es)} ${o.pend&&!lk?'<span class="pend">localização pendente</span>':''}${o.obs&&!lk?' <span class="pend">⚠ problema</span>':''}<br>
+    <small>${esc(o.bairro)} · ${esc(o.hora)}${o.routeId?' · Rota '+esc(o.routeId):''}${o.driver?' · '+esc(drvName(o.driver)):''}</small><br><small>${esc(o.itens)}</small></div></div>`}).join(''):'<div class="empty">Nenhum pedido encontrado.</div>'}`;
  }
  function renderDet(){
   const el=document.getElementById('det'),o=act&&O(act);if(!o||tab!=='pedidos'){el.hidden=true;return}el.hidden=false;
-  const near=S.orders.filter(x=>x.id!==o.id&&x.lat!=null&&o.lat!=null&&free(x)&&hav(pt(o),pt(x))<=2).sort((a,b)=>hav(pt(o),pt(a))-hav(pt(o),pt(b)));
-  el.innerHTML=`<b>#${esc(o.num)} ${esc(o.nome)}</b> ${badge(o.status)}<br>Tel.: ${esc(o.tel)}<br>${esc(fullEnd(o))}<br>Ref.: ${esc(o.ref)}<br>Itens: ${esc(o.itens)}<br>Recebido às ${esc(o.hora)}${o.obs?'<br>Problema: '+esc(o.obs):''}
-  ${o.pend?'<div class="pend" style="margin-top:6px">Endereço sem localização no mapa.</div>':''}
-  <div class="row">${Object.keys(ST).map(s=>`<button data-s="${s}" ${o.status===s?'disabled':''}>${ST[s][0]}</button>`).join('')}</div>
-  <div class="row"><button data-fix="${esc(o.id)}">${o.lat==null?'Marcar no mapa':'Corrigir localização'}</button><button data-edit="${esc(o.id)}">Editar pedido</button><button class="d" data-del="${esc(o.id)}">Excluir</button></div>
+  const st=effStatus(o),lk=isLocked(o);
+  const showObs=o.obs&&!(st==='cancelado'&&isCanc(o));
+  const near=lk?[]:S.orders.filter(x=>x.id!==o.id&&x.lat!=null&&o.lat!=null&&free(x)&&hav(pt(o),pt(x))<=2).sort((a,b)=>hav(pt(o),pt(a))-hav(pt(o),pt(b)));
+  el.innerHTML=`<b>#${esc(o.num)} ${esc(o.nome)}</b> ${badge(st)}<br>Tel.: ${esc(o.tel)}<br>${esc(fullEnd(o))}<br>Ref.: ${esc(o.ref)}<br>Itens: ${esc(o.itens)}<br>Recebido às ${esc(o.hora)}${showObs?'<br>Problema: '+esc(o.obs):''}
+  ${o.pend&&!lk?'<div class="pend" style="margin-top:6px">Endereço sem localização no mapa.</div>':''}
+  ${lk?'<div style="margin-top:8px;color:#64748b;font-size:12px">Pedido encerrado — alteração, edição e exclusão bloqueadas.</div>':`
+  <div class="row">${['preparo','rota','finalizado'].map(s=>`<button data-s="${s}" ${o.status===s?'disabled':''}>${ST[s][0]}</button>`).join('')}</div>
+  <div class="row"><button data-fix="${esc(o.id)}">${o.lat==null?'Marcar no mapa':'Corrigir localização'}</button><button data-edit="${esc(o.id)}">Editar pedido</button><button class="d" data-del="${esc(o.id)}">Excluir</button></div>`}
   ${near.length?`<div style="margin-top:6px"><small>Sugestão: ${near.length} pedido(s) livre(s) a até 2 km, que podem ir juntos:</small><br>${near.slice(0,4).map(x=>`<button data-near="${esc(x.id)}" style="margin:2px 2px 0 0">#${esc(x.num)} ${esc(x.bairro)} (${hav(pt(o),pt(x)).toFixed(1)} km)</button>`).join('')}</div>`:''}`;
  }
  function routeCard(r){
@@ -361,6 +367,7 @@ function saveLoja(){BASE=[LOJA.lat,LOJA.lng];queue(async()=>{const {error}=await
   busy++;
   try{
    let o=id?O(id):null;const isNew=!o;
+   if(o&&isLocked(o)){closeModal();toast('Pedido encerrado não pode ser editado.',true);return}
    const changed=isNew||o.end!==end||(o.bairro||'')!==bairro;
    const data={num,nome,tel:g('fTel'),end,bairro,ref:g('fRef'),itens:g('fItens')};
    let lat=o?o.lat:null,lng=o?o.lng:null,found=true;
@@ -404,10 +411,10 @@ function saveLoja(){BASE=[LOJA.lat,LOJA.lng];queue(async()=>{const {error}=await
    });return}
   if(t.dataset.c){toggle(t.dataset.c);return}
   const row=t.closest('.o');if(row&&!t.closest('button')&&!t.closest('select')){focus(row.dataset.o);return}
-  if(t.dataset.s){const o=O(act);o.status=t.dataset.s;if(o.status==='finalizado'){sel.delete(o.id);act=null}save();render();return}
-  if(t.dataset.fix){fixing=t.dataset.fix;render();return}
-  if(t.dataset.edit){openOrderForm(t.dataset.edit);return}
-  if(t.dataset.del){const o=O(t.dataset.del);if(!o||!confirm('Excluir o pedido #'+o.num+' ('+o.nome+')? Isso não pode ser desfeito.'))return;
+  if(t.dataset.s){const o=O(act);if(!o||isLocked(o)){toast('Pedido encerrado não pode ter o status alterado.',true);return}if(!['preparo','rota','finalizado'].includes(t.dataset.s))return;o.status=t.dataset.s;if(o.status==='finalizado'){sel.delete(o.id);act=null}save();render();return}
+  if(t.dataset.fix){const o=O(t.dataset.fix);if(!o||isLocked(o)){toast('Pedido encerrado não pode ter a localização alterada.',true);return}fixing=t.dataset.fix;render();return}
+  if(t.dataset.edit){const o=O(t.dataset.edit);if(!o||isLocked(o)){toast('Pedido encerrado não pode ser editado.',true);return}openOrderForm(t.dataset.edit);return}
+  if(t.dataset.del){const o=O(t.dataset.del);if(!o)return;if(isLocked(o)){toast('Pedido encerrado não pode ser excluído.',true);return}if(!confirm('Excluir o pedido #'+o.num+' ('+o.nome+')? Isso não pode ser desfeito.'))return;
    if(o.routeId){const r=R(o.routeId);if(r)r.ids=r.ids.filter(x=>x!==o.id)}
    S.orders=S.orders.filter(x=>x.id!==o.id);sel.delete(o.id);act=null;snap.o.delete(o.id);
    save();queue(async()=>{const {error}=await sb.from('orders').delete().eq('id',o.id);if(error)throw error});render();return}

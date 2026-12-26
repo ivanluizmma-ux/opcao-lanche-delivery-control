@@ -134,7 +134,7 @@ document.getElementById('tema').onclick=()=>{const t=document.documentElement.da
  const dRoutes=()=>S.routes.filter(r=>r.driver===did&&['confirmada','andamento'].includes(r.status));
  const dStops=()=>{const out=[];dRoutes().forEach(r=>r.ids.forEach(id=>{const o=O(id);if(o&&o.status!=='finalizado'&&o.lat!=null)out.push(o)}));return out};
  const firstPending=()=>{for(const r of dRoutes()){for(const id of r.ids){const o=O(id);if(o&&o.status!=='finalizado')return{r,o}}}return null};
- const setInfo=()=>{const el=document.getElementById('dinfo');if(!el)return;const parts=[dNet,dTxt,dGeo?'<small>'+dGeo+'</small>':''].filter(Boolean);const t=parts.join('<br>');el.hidden=!t;el.innerHTML=t;document.querySelectorAll('.dfi').forEach(e=>{e.innerHTML=t})};
+ const setInfo=()=>{const el=document.getElementById('dinfo');if(!el)return;const parts=[dNet,dTxt,dGeo?'<small>'+dGeo+'</small>':''].filter(Boolean);const t=parts.join('<br>');el.hidden=!t;el.innerHTML=t;document.querySelectorAll('.dfi').forEach(e=>{e.innerHTML=dTxt;e.style.display=dTxt?'':'none'})};
  async function syncWakeLock(){
   const need=dRoutes().some(r=>r.status==='andamento');
   try{

@@ -298,7 +298,7 @@ async function load(){
       sb.from('pdv_grupos').select('id,nome,itens,tipo,minimo,maximo,disp,ordem').order('ordem'),
       sb.from('pdv_bairros').select('id,nome,tipo_local,taxa,taxa_dinamica,valor_minimo,estimativa_min,ativo,observacao').order('nome'),
       sb.from('pdv_config').select('chave,valor'),
-      sb.from('pdv_acrescimos').select('id,nome,descricao,tipo_valor,valor,forma_pagamento,bandeira').eq('ativo',true).eq('usar_site',true)
+      sb.from('pdv_acrescimos').select('id,nome,descricao,tipo_valor,valor,valor_minimo,forma_pagamento,bandeira').eq('ativo',true).eq('usar_site',true)
     ]);
     for(let i=0;i<5;i++)if(R[i].error)throw R[i].error;
     const off=new Set(R[0].data.filter(c=>c.disp===false).map(c=>c.id));D={cats:R[0].data.filter(c=>c.disp!==false),prod:R[1].data.filter(p=>!off.has(p.cat_id)),grp:R[2].data,bai:R[3].data.filter(b=>b.ativo!==false),acr:(R[5]&&!R[5].error?R[5].data:[]),cfg:Object.fromEntries(R[4].data.map(r=>[r.chave,r.valor]))};
@@ -412,10 +412,12 @@ const descPag=sub=>{
   if(pag==='Pix'&&pc.pixDiscount&&+pc.pixDiscount.pct>0&&sub>=+(pc.pixDiscount.min||0))return Math.round(sub*(+pc.pixDiscount.pct))/100;
   return 0;
 };
-const acresPag=sub=>{
-  const list=(D.acr||[]).filter(a=>norm(a.forma_pagamento)===norm(pag)&&(!a.bandeira||norm(a.bandeira)===norm(band)));
-  const total=list.reduce((s,a)=>s+(a.tipo_valor==='percentual'?Math.round(sub*(+a.valor||0))/100:Math.max(0,+a.valor||0)),0);
-  return{total:Math.round(total*100)/100,nomes:list.map(a=>a.nome).filter(Boolean)};
+const acresPag=(sub,tx=0,dsc=0)=>{
+  const baseMin=Math.max(0,(+sub||0)+(+tx||0)-(+dsc||0));
+  const list=(D.acr||[]).filter(a=>norm(a.forma_pagamento)===norm(pag)&&(!a.bandeira||norm(a.bandeira)===norm(band))&&((+a.valor_minimo||0)<=0||baseMin>=(+a.valor_minimo||0)));
+  const items=list.map(a=>({nome:a.nome||'Acréscimo',val:a.tipo_valor==='percentual'?Math.round(sub*(+a.valor||0))/100:Math.max(0,+a.valor||0)})).filter(x=>x.val>0);
+  const total=Math.round(items.reduce((s,x)=>s+x.val,0)*100)/100;
+  return{total,items};
 };
 function desenhaCk(msg){
   if(offK('entrega_ativa')&&tipo==='delivery')tipo='retirada';else if(offK('retirada_ativa')&&tipo==='retirada')tipo='delivery';
@@ -428,7 +430,7 @@ function desenhaCk(msg){
   const bairrosOpt=zonaPorTipo('bairro'),conjsOpt=zonaPorTipo('conjunto'),condsOpt=zonaPorTipo('condominio');
   const listaBairros=bairrosOpt.length?bairrosOpt:D.bai;
   const effSel=zonaEfetiva(fbv,fcv,fdv),tx=taxa(fbv,fcv,fdv);
-  const acr=acresPag(t),dsc=descPag(t),totGeral=Math.max(0,t+tx+acr.total-dsc);
+  const dsc=descPag(t),acr=acresPag(t,tx,dsc),totGeral=Math.max(0,t+tx+acr.total-dsc);
   const dynApplied=tipo==='delivery'&&dynOn()&&effSel&&+effSel.taxa_dinamica>0;
   const pixKey=(pc.pix&&pc.pix.chave)||D.cfg.pix||'';
   const val=(i,d)=>esc(keep[i]!==undefined?keep[i]:(d||''));
@@ -455,7 +457,7 @@ function desenhaCk(msg){
    ${(pag==='PicPay'||pag==='Link de pagamento')?'<div class="aviso" style="margin-top:10px">O link para pagamento aparecerá logo após enviar o pedido.</div>':''}
    ${pag==='WhatsApp Pay'&&pc.carteiras&&pc.carteiras.whatsappPayPhone?`<div class="aviso" style="margin-top:10px">Pagamento via WhatsApp Pay (${esc(pc.carteiras.whatsappPayPhone)}) será exibido após enviar.</div>`:''}
    <label for="fobs">Observações do pedido (opcional)</label><textarea id="fobs" rows="2">${val('fobs')}</textarea></div>
-   <div style="margin-top:14px"><div class="sum"><span>Itens</span><span>${brl(t)}</span></div>${tipo==='delivery'?`<div class="sum"><span>Entrega${effSel?' ('+esc(effSel.nome)+')':''}</span><span>${effSel?brl(tx):'escolha o bairro'}</span></div>`:''}${acr.total>0?`<div class="sum"><span>Acréscimo${acr.nomes.length?' ('+esc(acr.nomes.join(', '))+')':''}</span><span>+${brl(acr.total)}</span></div>`:''}${dsc>0?`<div class="sum" style="color:var(--g)"><span>Desconto (${esc(pag)})</span><span>−${brl(dsc)}</span></div>`:''}<div class="sum t"><span>Total</span><b>${brl(totGeral)}</b></div></div>
+   <div style="margin-top:14px"><div class="sum"><span>Itens</span><span>${brl(t)}</span></div>${tipo==='delivery'?`<div class="sum"><span>Entrega${effSel?' ('+esc(effSel.nome)+')':''}</span><span>${effSel?brl(tx):'escolha o bairro'}</span></div>`:''}${acr.items.map(x=>`<div class="sum"><span>${esc(x.nome)}</span><span>+${brl(x.val)}</span></div>`).join('')}${dsc>0?`<div class="sum" style="color:var(--g)"><span>Desconto (${esc(pag)})</span><span>−${brl(dsc)}</span></div>`:''}<div class="sum t"><span>Total</span><b>${brl(totGeral)}</b></div></div>
    <p class="err" id="err">${esc(msg||'')}</p></div>
    <div class="df"><button class="b" data-x>Voltar</button><button class="b p" data-send ${aberta()&&cart.length?'':'disabled'}>${aberta()?'Enviar pedido':'Loja fechada'}</button></div>`;
 }
@@ -510,7 +512,7 @@ $('#ckdlg').onclick=async e=>{
     if((pag==='Crédito'||pag==='Débito')&&pc.requireCardBrand&&!band)return desenhaCk('Escolha a bandeira do cartão.');
     const minGlobal=+D.cfg.pedido_minimo||0,effObj=del?zonaEfetiva(bai,conj,cond):null,minBai=effObj?Math.max(0,+effObj.valor_minimo||0):0,minEff=Math.max(minGlobal,minBai);
     if(minEff>0&&subtotal()<minEff)return desenhaCk((minBai>minGlobal?'Pedido mínimo para este local: ':'Pedido mínimo: ')+brl(minEff)+'.');
-    const subV=subtotal(),totalLiq=Math.max(0,subV+taxa(bai,conj,cond)+acresPag(subV).total-descPag(subV));
+    const subV=subtotal(),txV=taxa(bai,conj,cond),dscV=descPag(subV),totalLiq=Math.max(0,subV+txV+acresPag(subV,txV,dscV).total-dscV);
     const trocoRaw=String($('#ftroco')?$('#ftroco').value:'').trim();
     const trocoVal=pag==='Dinheiro'?(parseFloat(trocoRaw.includes(',')?trocoRaw.replace(/\./g,'').replace(',','.'):trocoRaw)||0):0;
     if(pag==='Dinheiro'&&trocoVal>0&&trocoVal<totalLiq)return desenhaCk('O troco informado deve ser maior ou igual ao total do pedido.');
