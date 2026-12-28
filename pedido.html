@@ -294,7 +294,7 @@ async function load(){
   try{
     const R=await Promise.all([
       sb.from('pdv_categorias').select('id,nome,ordem,imagem,disp').order('ordem'),
-      sb.from('pdv_produtos').select('id,nome,preco,cat_id,disp,vars,grupos,imagem,descricao,ordem').order('ordem'),
+      sb.from('pdv_produtos').select('id,codigo,nome,preco,cat_id,disp,vars,grupos,imagem,descricao,ordem').eq('arquivado',false).order('ordem'),
       sb.from('pdv_grupos').select('id,nome,itens,tipo,minimo,maximo,disp,ordem').order('ordem'),
       sb.from('pdv_bairros').select('id,nome,tipo_local,taxa,taxa_dinamica,valor_minimo,estimativa_min,ativo,observacao').order('nome'),
       sb.from('pdv_config').select('chave,valor'),

@@ -190,7 +190,7 @@ syncThemeMeta();
 async function load(){
   const q=t=>sb.from(t).select('*');
   try{
-    const R=await Promise.all([q('pdv_mesas'),q('pdv_pedidos').eq('tipo','mesa').lt('status',3),q('pdv_categorias').order('ordem'),q('pdv_produtos'),q('pdv_grupos'),sb.rpc('pdv_obter_seguranca_pin',{p_loja_id:null})]);
+    const R=await Promise.all([q('pdv_mesas'),q('pdv_pedidos').eq('tipo','mesa').lt('status',3),q('pdv_categorias').order('ordem'),q('pdv_produtos').eq('arquivado',false),q('pdv_grupos'),sb.rpc('pdv_obter_seguranca_pin',{p_loja_id:null})]);
     for(let i=0;i<5;i++)if(R[i].error)throw R[i].error;
     const off=new Set(R[2].data.filter(c=>c.disp===false).map(c=>c.id));
     const ps=R[5]&&!R[5].error?R[5].data:null;
