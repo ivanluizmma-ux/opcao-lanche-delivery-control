@@ -441,14 +441,15 @@ function desenhaCk(msg){
    <div class="ck-step"><div class="ck-stitle"><i class="ck-num">2</i>Seus dados</div>
    <label for="fn">Seu nome</label><input id="fn" autocomplete="name" value="${val('fn',me.nome)}">
    <label for="ft">WhatsApp / telefone</label><input id="ft" inputmode="tel" autocomplete="tel" placeholder="92 99999-9999" value="${val('ft',me.tel)}">
-   ${tipo==='delivery'?`<label for="fe">Endereço (rua e número)</label><input id="fe" autocomplete="street-address" value="${val('fe',me.end)}">
+   ${tipo==='delivery'?`<label for="fe">Endereço ou ponto de referência</label><input id="fe" autocomplete="street-address" placeholder="Ex.: Rua das Flores, 120 ou Arena da Amazônia" value="${val('fe',me.end)}">
    <label for="fb">Bairro</label><select id="fb"><option value="">Escolha o bairro</option>${listaBairros.map(b=>`<option value="${b.id}"${fbv===b.id?' selected':''}>${esc(b.nome)} · ${brl(taxaBairro(b))}${+b.estimativa_min>0?' · ~'+b.estimativa_min+' min':''}</option>`).join('')}</select>
    ${conjsOpt.length?`<label for="fconj">Conjunto (opcional)</label><select id="fconj"><option value="">Nenhum conjunto</option>${conjsOpt.map(b=>`<option value="${b.id}"${fcv===b.id?' selected':''}>${esc(b.nome)} · ${brl(taxaBairro(b))}</option>`).join('')}</select>`:''}
    ${condsOpt.length?`<label for="fcond">Condomínio (opcional)</label><select id="fcond"><option value="">Nenhum condomínio</option>${condsOpt.map(b=>`<option value="${b.id}"${fdv===b.id?' selected':''}>${esc(b.nome)} · ${brl(taxaBairro(b))}</option>`).join('')}</select>`:''}
    ${effSel&&+effSel.valor_minimo>0?`<small style="display:block;color:var(--mut);margin-top:4px">Pedido mínimo para este local (${esc(effSel.nome)}): ${brl(effSel.valor_minimo)}</small>`:''}
    ${dynApplied?`<small style="display:block;color:var(--mut);margin-top:4px">Inclui taxa dinâmica de ${brl(effSel.taxa_dinamica)}</small>`:''}
-   <label for="fr">Ponto de referência (opcional)</label><input id="fr" value="${val('fr')}">
-   <div class="geo${geo?' ok':''}">${geo?`${I('chk')}<span>Localização anexada (±${Math.round(geo.acc||0)} m)</span><button class="b" data-geo="x" style="padding:6px 12px;min-height:32px">Remover</button>`:`<button class="b" data-geo="get" style="min-height:36px">${I('pin')}Compartilhar localização</button><span style="color:var(--mut);font-size:.8rem">opcional</span><small>Se enviar, você verá o ponto no mapa do pedido após confirmar.</small>`}</div>`:''}</div>
+   <label for="fr">Complemento / ponto de referência (opcional)</label><input id="fr" value="${val('fr')}">
+   <div class="geo${geo?' ok':''}">${geo?`${I('chk')}<span>Localização marcada no mapa</span><button type="button" class="b" data-geo="map" style="padding:6px 12px;min-height:32px">Ajustar pino</button><button type="button" class="b" data-geo="x" style="padding:6px 12px;min-height:32px">Remover</button>`:`<button type="button" class="b" data-geo="map" style="min-height:36px">${I('pin')}Adicionar localização no mapa</button><button type="button" class="b" data-geo="get" style="min-height:36px">Usar meu GPS</button><span style="color:var(--mut);font-size:.8rem">opcional</span><small>Marque onde você está para o entregador ir direto ao ponto (não bloqueia o pedido se pular).</small>`}</div>
+   <div id="ckMapWrap" style="display:none;margin-top:8px"><div id="ckMap" style="height:210px;border-radius:12px;border:1px solid var(--line)"></div><small style="display:block;color:var(--mut);margin-top:4px">Toque no mapa ou arraste o pino para o ponto exato da entrega.</small></div>`:''}</div>
    <div class="ck-step"><div class="ck-stitle"><i class="ck-num">3</i>Pagamento ${tipo==='delivery'?'na entrega':'na retirada'}</div>
    <label for="fpag">Forma de pagamento</label><select id="fpag"><option value="">Selecione a forma de pagamento</option>${pc.enabledMethods.map(p=>`<option value="${esc(p)}"${pag===p?' selected':''}>${esc(p)}</option>`).join('')}</select>
    ${(pag==='Crédito'||pag==='Débito')&&pc.requireCardBrand?`<label for="fband">Bandeira do cartão</label><select id="fband"><option value="">Escolha a bandeira</option>${brandList.map(b=>`<option value="${esc(b)}"${band===b?' selected':''}>${esc(b)}</option>`).join('')}</select>`:''}
@@ -495,7 +496,29 @@ $('#ckdlg').onclick=async e=>{
   if(s){ckIdem=null;const l=cart[+s.dataset.i];l.qtd+= +s.dataset.d;if(l.qtd<1)cart.splice(+s.dataset.i,1);render();if(!cart.length){$('#ckdlg').close();return}desenhaCk();return}
   if(t){ckIdem=null;tipo=t.dataset.t;desenhaCk();return}
   if(gg){
-    if(gg.dataset.geo==='x'){geo=null;desenhaCk();return}
+    if(gg.dataset.geo==='x'){geo=null;if(window.__ckMap){try{window.__ckMap.remove()}catch(e){}window.__ckMap=null}desenhaCk();return}
+    if(gg.dataset.geo==='map'){
+      const wrap=$('#ckMapWrap'),el=$('#ckMap');
+      if(!wrap||!el||typeof L==='undefined'){desenhaCk('Mapa indisponível no momento. Você pode concluir o pedido normalmente.');return}
+      wrap.style.display='block';
+      const startPt=geo?[geo.lat,geo.lng]:[-3.1019,-60.0250];
+      if(window.__ckMap){try{window.__ckMap.remove()}catch(e){}window.__ckMap=null}
+      const dark=document.documentElement.dataset.theme==='dark';
+      const m=L.map(el,{zoomControl:true,attributionControl:false}).setView(startPt,geo?16:13);
+      L.tileLayer(`https://maps.geoapify.com/v1/tile/${dark?'dark-matter':'osm-bright'}/{z}/{x}/{y}.png?apiKey=${GEO_KEY}`,{maxZoom:19}).addTo(m);
+      let mk=geo?L.marker(startPt,{draggable:true}).addTo(m):null;
+      const setPin=(lat,lng)=>{
+        geo={lat,lng,acc:0};
+        if(mk)mk.setLatLng([lat,lng]);
+        else{mk=L.marker([lat,lng],{draggable:true}).addTo(m);mk.on('dragend',()=>{const ll=mk.getLatLng();setPin(ll.lat,ll.lng)})}
+        const tip=wrap.querySelector('small');if(tip)tip.textContent='Localização marcada no mapa! Arraste o pino ou toque em outro ponto se quiser ajustar.';
+      };
+      if(mk)mk.on('dragend',()=>{const ll=mk.getLatLng();setPin(ll.lat,ll.lng)});
+      m.on('click',ev=>setPin(ev.latlng.lat,ev.latlng.lng));
+      window.__ckMap=m;
+      setTimeout(()=>m.invalidateSize(),80);
+      return;
+    }
     if(!navigator.geolocation){desenhaCk('Este aparelho não oferece localização.');return}
     gg.disabled=true;gg.textContent='Buscando…';
     navigator.geolocation.getCurrentPosition(p=>{geo={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};desenhaCk()},()=>desenhaCk('Não consegui pegar a localização. Permita o acesso no navegador e tente de novo.'),{enableHighAccuracy:true,timeout:15000});
@@ -506,7 +529,7 @@ $('#ckdlg').onclick=async e=>{
     const nome=$('#fn').value.trim(),tel=$('#ft').value.replace(/\D/g,''),del=tipo==='delivery';
     const end=del?$('#fe').value.trim():'',bai=del?$('#fb').value:'',conj=del&&$('#fconj')?$('#fconj').value:'',cond=del&&$('#fcond')?$('#fcond').value:'';
     if(nome.length<2)return desenhaCk('Informe seu nome.');if(tel.length<10)return desenhaCk('Informe um telefone com DDD.');
-    if(del&&end.length<4)return desenhaCk('Informe o endereço de entrega.');if(del&&!bai)return desenhaCk('Escolha o bairro.');
+    if(del&&end.length<3)return desenhaCk('Informe o endereço ou ponto de referência para entrega.');if(del&&!bai)return desenhaCk('Escolha o bairro.');
     const pc=pagCfg();
     if(!pag)return desenhaCk('Escolha a forma de pagamento.');
     if((pag==='Crédito'||pag==='Débito')&&pc.requireCardBrand&&!band)return desenhaCk('Escolha a bandeira do cartão.');
@@ -521,7 +544,7 @@ $('#ckdlg').onclick=async e=>{
     const b=e.target.closest('[data-send]');b.disabled=true;b.textContent='Enviando…';
     const p={tipo,cliente:nome,tel:$('#ft').value.trim(),endereco:end,bairro_id:bai||null,conjunto_id:conj||null,condominio_id:cond||null,referencia:del?$('#fr').value.trim():'',pag,bandeira:band,
       troco:trocoVal,obs:$('#fobs').value.trim(),idem_key:ckIdem,dispositivo:detectDev(),sessao_id:getSessId(),
-      ...(del&&geo?{lat:geo.lat,lng:geo.lng}:{}),
+      ...(del&&geo?{lat:geo.lat,lng:geo.lng,geo_origem:'manual'}:{}),
       itens:cart.map(l=>({produto_id:l.pid,qtd:l.qtd,var_id:l.varId||null,adds:Object.entries(l.adds).flatMap(([id,n])=>Array(n).fill(id)),obs:l.obs}))};
     const{data,error}=await sb.rpc('pdv_criar_pedido_online',{p});
     if(error||!data||!data.id){desenhaCk((error&&error.message)||'Não foi possível enviar. Tente de novo.');return}

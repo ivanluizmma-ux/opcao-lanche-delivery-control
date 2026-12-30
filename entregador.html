@@ -32,17 +32,17 @@ input:focus{outline:0;border-color:var(--g);box-shadow:0 0 0 3px color-mix(in sr
 label{display:block;font-size:.76rem;font-weight:700;color:var(--mut);margin:12px 0 4px}
 .drv{max-width:600px;margin:0 auto;padding:14px 14px 40px}.drv h2{margin:2px 0 10px;font-size:1.22rem;font-weight:800;letter-spacing:-.02em}
 
-/* Login */
 .lg{margin-top:6vh;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 18px 40px rgba(0,0,0,.22)}
 .lg .badge{display:inline-block;padding:4px 10px;border-radius:99px;font-size:.72rem;font-weight:700;background:color-mix(in srgb,var(--g) 14%,transparent);color:var(--g);border:1px solid color-mix(in srgb,var(--g) 32%,var(--line));margin-bottom:10px}
 .lg h1{margin:0 0 4px;font-size:1.3rem;font-weight:800}.lg h1 b{color:var(--g)}.lg p{color:var(--mut);margin:0 0 8px;font-size:.86rem}.lg .big{margin-top:16px}.lg .err{color:var(--bad);min-height:1.2em;margin-top:10px;font-weight:600}
 
 .warn{background:var(--warnbg);border:1px solid color-mix(in srgb,var(--warn) 45%,var(--line));color:var(--warn);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:.86rem;font-weight:600}.warn small{opacity:.92}
 .pend{display:inline-block;margin-top:4px;padding:3px 8px;border-radius:8px;background:var(--warnbg);color:var(--warn);font-weight:700;font-size:.78rem}
+.geo-m{display:inline-block;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:700;background:color-mix(in srgb,var(--g) 15%,transparent);color:var(--g)}
+.geo-a{display:inline-block;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:700;background:var(--warnbg);color:var(--warn)}
 
-/* Highlighted Next Delivery Card (D1 + D2) */
 .next-card{background:linear-gradient(155deg,color-mix(in srgb,var(--g) 14%,var(--card)),var(--card) 55%);border:2px solid var(--g);border-radius:18px;padding:16px;margin:10px 0 14px;box-shadow:0 10px 26px rgba(0,0,0,.18)}
-.nc-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.nc-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap}
 .nc-lbl{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--g)}
 .nc-addr{font-size:1.12rem;font-weight:800;line-height:1.25;margin:4px 0}
 .nc-cli{font-size:.9rem;color:var(--mut);font-weight:600}
@@ -53,7 +53,6 @@ label{display:block;font-size:.76rem;font-weight:700;color:var(--mut);margin:12p
 .qacts a button,.qacts button{width:100%;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:.86rem}
 .btn-zap{background:color-mix(in srgb,#25D366 16%,var(--card));border-color:color-mix(in srgb,#25D366 45%,var(--line));color:#25D366}
 
-/* Route progress bar (D2) */
 .prog{margin:0 0 12px}.prog-top{display:flex;justify-content:space-between;font-size:.78rem;color:var(--mut);font-weight:700;margin-bottom:5px}
 .prog-bar{height:7px;border-radius:99px;background:var(--bg2);overflow:hidden;border:1px solid var(--line)}
 .prog-fill{height:100%;background:var(--g);border-radius:99px;transition:width .3s ease}
@@ -66,7 +65,6 @@ label{display:block;font-size:.76rem;font-weight:700;color:var(--mut);margin:12p
 .st{display:flex;gap:12px;padding:13px 0;border-top:1px solid var(--line)}.st:first-of-type{border-top:0}
 .st>i{flex:none;width:30px;height:30px;border-radius:50%;background:var(--g);color:var(--accink);display:grid;place-items:center;font:800 .86rem/1 "Plus Jakarta Sans",sans-serif;font-style:normal}
 .st>div{flex:1;min-width:0}
-.st a.tel{color:var(--g);font-weight:700;text-decoration:none}
 .st small{color:var(--mut);display:block;margin-top:2px}
 .bd{color:#fff;border-radius:99px;padding:2px 9px;font-size:.7rem;font-weight:700;vertical-align:middle}
 .empty{color:var(--mut);text-align:center;padding:30px 10px}
@@ -74,26 +72,31 @@ label{display:block;font-size:.76rem;font-weight:700;color:var(--mut);margin:12p
 .dfs{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-weight:700;min-height:38px}
 .dfi{background:var(--card);color:var(--ink);border:1px solid var(--line);padding:8px 11px;border-radius:12px;max-width:74vw;font-size:12px;box-shadow:0 4px 14px #0004}.dfi:empty{display:none}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);color:var(--ink);padding:10px 16px;border-radius:12px;z-index:3000;display:none;max-width:90vw;font-size:14px;font-weight:650;box-shadow:0 10px 26px rgba(0,0,0,.35)}
-dialog#pbdlg{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;padding:18px;width:min(420px,92vw)}dialog#pbdlg::backdrop{background:rgba(0,0,0,.62)}
+dialog#pbdlg,dialog#pindlg{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;padding:18px;width:min(460px,94vw)}
+dialog#pbdlg::backdrop,dialog#pindlg::backdrop{background:rgba(0,0,0,.62)}
+#pinmap{height:240px;border-radius:12px;border:1px solid var(--line);margin:10px 0}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head><body>
 <header class="tb"><span>Opção <b>Lanche</b> · Entregador</span><span class="ac">
 <button class="ib tema" id="tema" type="button" aria-label="Alternar modo claro e escuro" title="Modo claro/escuro"><svg class="ic sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></svg><svg class="ic lua" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
 <button id="sair" type="button" hidden>Sair</button></span></header>
-<div id="root"></div><div id="toast"></div><dialog id="pbdlg"><h3 style="margin:0 0 8px">Relatar problema na entrega</h3><input id="pbtxt" placeholder="Ex.: cliente ausente, endereço errado" autocomplete="off"><div class="row" style="margin-top:12px"><button type="button" id="pbcan">Cancelar</button><button type="button" class="p" id="pbok">Enviar</button></div></dialog>
-<script>/* ===== CONFIGURAÇÃO (chaves públicas: a proteção dos dados é feita pelo login e pelas regras do Supabase) ===== */
+<div id="root"></div><div id="toast"></div>
+<dialog id="pbdlg"><h3 style="margin:0 0 8px">Relatar problema na entrega</h3><input id="pbtxt" placeholder="Ex.: cliente ausente, endereço errado" autocomplete="off"><div class="row" style="margin-top:12px"><button type="button" id="pbcan">Cancelar</button><button type="button" class="p" id="pbok">Enviar</button></div></dialog>
+<dialog id="pindlg"><h3 style="margin:0 0 4px" id="pintitle">Ajustar pino no mapa</h3><p style="margin:0;font-size:.82rem;color:var(--mut)">Toque no mapa ou arraste o pino para o ponto exato da entrega.</p><div id="pinmap"></div><label style="display:flex;align-items:center;gap:8px;margin:8px 0;font-size:.86rem;color:var(--ink);cursor:pointer"><input type="checkbox" id="pinsavecli" style="width:18px;height:18px;margin:0;flex:none"><span>Salvar este ponto no cadastro do cliente</span></label><div class="row" style="margin-top:8px"><button type="button" id="pingps">Usar minha localização atual</button></div><div class="row" style="margin-top:8px"><button type="button" id="pincan">Cancelar</button><button type="button" class="p" id="pinok">Salvar localização</button></div></dialog>
+<script>/* ===== CONFIGURAÇÃO ===== */
 const SB_URL='https://mijiqvekuwhvehzfygkt.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1pamlxdmVrdXdodmVoemZ5Z2t0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUzNzY1ODYsImV4cCI6MjExMDk1MjU4Nn0.pXt5zzdC5M08yRgtPsU6Q_ZhBkfjZ3q6f5-6v_fYlUw';
-const GEO_KEY='0921bc7aa6764c29bfd04f2f70b0d14c'; /* Geoapify */
+const GEO_KEY='0921bc7aa6764c29bfd04f2f70b0d14c';
+const TOKEN_KEY='opcao_entregador_token';
 const useGeo=!!GEO_KEY;
 const tileUrl=()=>useGeo?'https://maps.geoapify.com/v1/tile/'+(document.documentElement.dataset.theme==='light'?'osm-bright':'dark-matter')+'/{z}/{x}/{y}.png?apiKey='+GEO_KEY:'https://'+'tile.'+'openstreetmap.org/{z}/{x}/{y}.png';
 const TILE_OPTS={maxZoom:19,attribution:useGeo?'Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener">Geoapify</a> | © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors':'© OpenStreetMap'};
-const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{detectSessionInUrl:false}});
+/* Sessão do entregador é 100% isolada: não usa Supabase Auth */
+const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
 
-const ST={preparo:['Em preparo','#d97706'],rota:['Em rota de entrega','#0891b2'],finalizado:['Pedido finalizado','#9ca3af']};
+const ST={preparo:['Em preparo','#d97706'],rota:['Em rota de entrega','#0891b2'],finalizado:['Entregue','#10b981']};
 const RST={rascunho:'Rascunho',confirmada:'Confirmada',andamento:'Em andamento',finalizada:'Finalizada',cancelada:'Cancelada'};
-const ACTIVE=['rascunho','confirmada','andamento'];
 let LOJA={end:'',lat:-3.1019,lng:-60.0250};
 let BASE=[LOJA.lat,LOJA.lng];
 let S={orders:[],routes:[]};
@@ -104,39 +107,71 @@ const zapNum=tel=>{let d=String(tel||'').replace(/\D/g,'');if(!d)return '';if(d.
 function syncThemeMeta(){const t=document.documentElement.dataset.theme;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#F4F6F8':'#0E1216'}
 syncThemeMeta();
 
-/* ---------- conversão banco -> app ---------- */
-const orderFromDb=r=>({id:r.id,num:r.num,nome:r.nome,tel:r.tel,end:r.endereco,bairro:r.bairro,ref:r.ref,itens:r.itens,hora:fmtHora(r.created_at),t:Date.parse(r.created_at),status:r.status,lat:r.lat,lng:r.lng,pend:r.lat==null,routeId:r.route_id,driver:r.driver_id,obs:r.obs,pag:r.pag||'',troco:+r.troco||0,total:r.total!=null?+r.total:null});
-const routeFromDb=r=>({id:r.id,driver:r.driver_id,ids:r.ids||[],status:r.status,t:Date.parse(r.created_at)});
+const getToken=()=>{try{return localStorage.getItem(TOKEN_KEY)||''}catch(e){return ''}};
+const setToken=v=>{try{if(v)localStorage.setItem(TOKEN_KEY,v);else localStorage.removeItem(TOKEN_KEY)}catch(e){}};
+
+const orderFromDb=r=>({
+ id:r.id,pedidoId:r.pedido_id,num:r.num,nome:r.nome||'Cliente',tel:r.tel||'',
+ end:r.endereco||'',bairro:r.bairro||'',conjunto:r.conjunto||'',condominio:r.condominio||'',
+ ref:r.ref||'',itens:r.itens||'',hora:fmtHora(r.created_at),t:Date.parse(r.created_at)||0,
+ status:r.status,lat:r.lat,lng:r.lng,geoOrigem:r.geo_origem||null,pend:r.lat==null,
+ routeId:r.route_id||null,driver:r.driver_id||null,obs:r.obs||'',ocorrencia:r.ocorrencia_entrega||'',
+ pag:r.pag||'',troco:+r.troco||0,total:r.total!=null?+r.total:null
+});
+const routeFromDb=r=>({id:r.id,driver:r.driver_id,ids:r.ids||[],status:r.status,t:Date.parse(r.created_at)||0});
 
 const O=id=>S.orders.find(o=>o.id===id);
 const hav=(a,b)=>{const t=x=>x*Math.PI/180,dl=t(b[0]-a[0]),dn=t(b[1]-a[1]);const h=Math.sin(dl/2)**2+Math.cos(t(a[0]))*Math.cos(t(b[0]))*Math.sin(dn/2)**2;return 12742*Math.asin(Math.sqrt(h))};
 const pt=o=>[o.lat,o.lng];
-const fullEnd=o=>(o.end||'')+(o.bairro&&!String(o.end||'').toLowerCase().includes(String(o.bairro).toLowerCase())?' - '+o.bairro:'');
+function fullEnd(o){
+ const parts=[];
+ if(o.end)parts.push(o.end);
+ if(o.conjunto)parts.push('Conj. '+o.conjunto);
+ if(o.condominio)parts.push('Cond. '+o.condominio);
+ if(o.bairro&&!String(o.end||'').toLowerCase().includes(String(o.bairro).toLowerCase()))parts.push(o.bairro);
+ return parts.join(' · ')||'Endereço não informado';
+}
 function gmaps(o){return 'https://www.google.com/maps/dir/?api=1&destination='+(o.lat!=null?o.lat+','+o.lng:encodeURIComponent(fullEnd(o)+', Manaus - AM'))}
-const badge=s=>{const x=ST[s]||['?','#999'];return `<span class="bd" style="background:${x[1]}">${x[0]}</span>`};
+const badge=s=>{const x=ST[s]||['?','#64748b'];return `<span class="bd" style="background:${x[1]}">${x[0]}</span>`};
+const geoBadge=o=>o.lat==null?'<span class="pend">Sem localização</span>':o.geoOrigem==='manual'?'<span class="geo-m">Localização marcada no mapa</span>':'<span class="geo-a">Localização aproximada pelo endereço</span>';
 const numIcon=(n,col)=>L.divIcon({className:'',html:`<div class="num" ${col?`style="background:${col}"`:''}>${n}</div>`,iconSize:[26,26]});
 function payHtml(o){
-  if(!o.pag&&o.total==null)return '';
-  const tr=o.pag==='Dinheiro'&&o.troco>0?` · Troco p/ ${brl(o.troco)}`+(o.total!=null?` (levar ${brl(Math.max(0,o.troco-o.total))})`:''):'';
-  return `<div class="paypill"><span>Cobrar:</span><b>${esc(o.pag||'Pagamento')}</b>${o.total!=null?` · <b>${brl(o.total)}</b>`:''}${tr?`<span>${esc(tr)}</span>`:''}</div>`;
+ if(!o.pag&&o.total==null)return '';
+ const tr=o.pag==='Dinheiro'&&o.troco>0?` · Troco p/ ${brl(o.troco)}`+(o.total!=null?` (levar ${brl(Math.max(0,o.troco-o.total))})`:''):'';
+ return `<div class="paypill"><span>Cobrar:</span><b>${esc(o.pag||'Pagamento')}</b>${o.total!=null?` · <b>${brl(o.total)}</b>`:''}${tr?`<span>${esc(tr)}</span>`:''}</div>`;
 }
 function contactHtml(o){
-  const zn=zapNum(o.tel);if(!zn&&!o.tel)return '';
-  return `${o.tel?`<a href="tel:${esc(o.tel)}"><button type="button">Ligar</button></a>`:''}${zn?`<a href="https://wa.me/${zn}?text=${encodeURIComponent('Olá, '+o.nome+'! Sou o entregador do Opção Lanche com o pedido #'+o.num+'.')}" target="_blank" rel="noopener"><button type="button" class="btn-zap">WhatsApp</button></a>`:''}`;
+ const zn=zapNum(o.tel);if(!zn&&!o.tel)return '';
+ return `${o.tel?`<a href="tel:${esc(o.tel)}"><button type="button">Ligar</button></a>`:''}${zn?`<a href="https://wa.me/${zn}?text=${encodeURIComponent('Olá, '+o.nome+'! Sou o entregador do Opção Lanche com o pedido #'+o.num+'.')}" target="_blank" rel="noopener"><button type="button" class="btn-zap">WhatsApp</button></a>`:''}`;
 }
-function toast(m,err){const el=document.getElementById('toast');el.textContent=m;el.style.borderColor=err?'var(--bad)':'var(--line)';el.style.color=err?'var(--bad)':'var(--ink)';el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>{el.style.display='none'},err?6000:2500)}
+function toast(m,err){const el=document.getElementById('toast');el.textContent=m;el.style.borderColor=err?'var(--bad)':'var(--line)';el.style.color=err?'var(--bad)':'var(--ink)';el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>{el.style.display='none'},err?6000:3200)}
 
 document.getElementById('tema').onclick=()=>{const t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;syncThemeMeta();try{localStorage.setItem('opcao_tema',t)}catch(e){}if(window.__dTile)window.__dTile.setUrl(tileUrl())};
+
 (function(){
  let dTile,D=null,did=null,dm,dLayer,dMk,dMe,dPos=null,dLastPos=null,dLast=0,dSig='',dSeq=0,dFit=true,dTxt='',dGeo='',dNet='',dTail=null,dHash='',dShell=false,watchId=null,wakeLock=null,pollTm=null,errCount=0,activeSession=false;
+ let pinMap=null,pinMk=null,pinCoords=null;
  const root=document.getElementById('root');
  root.innerHTML='<div class="drv"><h2>Carregando…</h2></div>';
+
  const dRoutes=()=>S.routes.filter(r=>r.driver===did&&['confirmada','andamento'].includes(r.status));
- const dStops=()=>{const out=[];dRoutes().forEach(r=>r.ids.forEach(id=>{const o=O(id);if(o&&o.status!=='finalizado'&&o.lat!=null)out.push(o)}));return out};
- const firstPending=()=>{for(const r of dRoutes()){for(const id of r.ids){const o=O(id);if(o&&o.status!=='finalizado')return{r,o}}}return null};
+ const routeOrderSet=()=>new Set(dRoutes().flatMap(r=>r.ids));
+ const standaloneOrders=()=>{const inRt=routeOrderSet();return S.orders.filter(o=>o.status!=='finalizado'&&!inRt.has(o.id))};
+ const dStops=()=>{
+  const out=[],seen=new Set();
+  dRoutes().forEach(r=>r.ids.forEach(id=>{const o=O(id);if(o&&o.status!=='finalizado'&&o.lat!=null&&!seen.has(o.id)){seen.add(o.id);out.push(o)}}));
+  standaloneOrders().forEach(o=>{if(o.lat!=null&&!seen.has(o.id)){seen.add(o.id);out.push(o)}});
+  return out;
+ };
+ const firstPending=()=>{
+  for(const r of dRoutes()){for(const id of r.ids){const o=O(id);if(o&&o.status!=='finalizado')return{r,o}}}
+  const av=standaloneOrders()[0];
+  if(av)return{r:null,o:av};
+  return null;
+ };
  const setInfo=()=>{const el=document.getElementById('dinfo');if(!el)return;const parts=[dNet,dTxt,dGeo?'<small>'+dGeo+'</small>':''].filter(Boolean);const t=parts.join('<br>');el.hidden=!t;el.innerHTML=t;document.querySelectorAll('.dfi').forEach(e=>{e.innerHTML=dTxt;e.style.display=dTxt?'':'none'})};
  async function syncWakeLock(){
-  const need=dRoutes().some(r=>r.status==='andamento');
+  const need=dRoutes().some(r=>r.status==='andamento')||standaloneOrders().some(o=>o.status==='rota');
   try{
    if(need&&!document.hidden&&navigator.wakeLock&&!wakeLock){wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null})}
    else if((!need||document.hidden)&&wakeLock){await wakeLock.release();wakeLock=null}
@@ -148,14 +183,19 @@ document.getElementById('tema').onclick=()=>{const t=document.documentElement.da
   if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null}
   dShell=false;dm=null;dMe=null;dPos=null;dHash='';dSig='';
  }
- document.getElementById('sair').onclick=async()=>{cleanup();await sb.auth.signOut();location.reload()};
+ document.getElementById('sair').onclick=async()=>{
+  const tk=getToken();
+  cleanup();setToken('');
+  if(tk)await sb.rpc('pdv_entregador_sair',{p_token:tk}).catch(()=>{});
+  dLogin('Você saiu do app.');
+ };
  function drawRoute(ll,legKm,legMin,totKm,totMin,approx){
   dLayer.clearLayers();
   L.polyline(ll,{color:'#fff',weight:10,opacity:.9}).addTo(dLayer);
   const pl=L.polyline(ll,{color:'#2563eb',weight:6,opacity:.95,dashArray:approx?'8 8':null}).addTo(dLayer);
   if(dFit){dFit=false;dm.fitBounds(pl.getBounds().extend(dPos||BASE),{padding:[30,30]})}
   const n=dStops()[0];
-  dTxt=n?(`<b>Próxima: #${esc(n.num)} ${esc(n.nome)}</b>`+(legKm!=null?` · ${legKm.toFixed(1)} km · ${Math.max(1,Math.round(legMin))} min<br><small>Rota completa: ${totKm.toFixed(1)} km · ~${Math.max(1,Math.round(totMin))} min (trânsito não considerado)</small>`:'')+(approx?'<br><small>Rota aproximada (linha reta): não foi possível consultar o serviço de rotas.</small>':'')):'';
+  dTxt=n?(`<b>Próxima: #${esc(n.num)} ${esc(n.nome)}</b>`+(legKm!=null?` · ${legKm.toFixed(1)} km · ${Math.max(1,Math.round(legMin))} min<br><small>Rota completa: ${totKm.toFixed(1)} km · ~${Math.max(1,Math.round(totMin))} min (sem trânsito)</small>`:'')+(approx?'<br><small>Rota aproximada (linha reta).</small>':'')):'';
   setInfo();
  }
  function routeCall(pts){
@@ -170,7 +210,6 @@ document.getElementById('tema').onclick=()=>{const t=document.documentElement.da
    .then(r=>r.json()).then(j=>{if(j.code!=='Ok'||!j.routes||!j.routes.length)throw new Error('sem rota');const rt=j.routes[0];
     return{ll:rt.geometry.coordinates.map(c=>[c[1],c[0]]),legs:null,legKm:rt.legs[0].distance/1000,legMin:rt.legs[0].duration/60,totKm:rt.distance/1000,totMin:rt.duration/60}});
  }
- /* Economia de créditos: recalcula apenas o trecho até a próxima parada quando a lista não mudou */
  function fetchRoute(){
   const stops=dStops();
   if(!stops.length){dLayer.clearLayers();dTxt='';dTail=null;setInfo();return}
@@ -200,7 +239,7 @@ document.getElementById('tema').onclick=()=>{const t=document.documentElement.da
   const st=dStops();dMk.clearLayers();
   st.forEach((o,k)=>L.marker(pt(o),{icon:numIcon(k+1)}).bindTooltip('#'+esc(o.num)+' '+esc(o.nome)).addTo(dMk));
   if(!dPos)L.marker(BASE,{icon:numIcon('L','#0f766e')}).bindTooltip('Loja').addTo(dMk);
-  const sig=st.map(o=>o.id).join(',');
+  const sig=st.map(o=>o.id+':'+o.lat+','+o.lng).join(',');
   if(sig!==dSig){dSig=sig;dFit=true;fetchRoute()}
  }
  function buildShell(){
@@ -212,50 +251,64 @@ document.getElementById('tema').onclick=()=>{const t=document.documentElement.da
   if(navigator.geolocation){
    watchId=navigator.geolocation.watchPosition(p=>{
     const first=!dPos;dPos=[p.coords.latitude,p.coords.longitude];dGeo='';
-    if(dMe)dMe.setLatLng(dPos);else dMe=L.circleMarker(dPos,{radius:9,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1}).addTo(dm);
+    if(dMe)dMe.setLatLng(dPos);else if(dm)dMe=L.circleMarker(dPos,{radius:9,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1}).addTo(dm);
     if(first)updateMap();
     if(dStops().length&&(first||(dLastPos&&hav(dPos,dLastPos)*1000>80&&Date.now()-dLast>30000)))fetchRoute();
     setInfo();
    },()=>{dGeo='Ative o GPS para rota ao vivo. Por enquanto a rota parte da loja.';setInfo()},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
   }else{dGeo='Este aparelho não oferece localização. A rota parte da loja.'}
  }
+
  const view=()=>{
-  const rs=dRoutes(),nx=firstPending();
+  const rs=dRoutes(),avulsos=standaloneOrders(),nx=firstPending();
   document.getElementById('dnext').innerHTML=nx?`<div class="next-card">
-   <div class="nc-top"><span class="nc-lbl">Próxima entrega · #${esc(nx.o.num)}</span>${badge(nx.o.status)}</div>
-   <div class="nc-addr">${esc(fullEnd(nx.o)||'Endereço não informado')}</div>
+   <div class="nc-top"><span class="nc-lbl">Próxima entrega · #${esc(nx.o.num)}</span><span>${badge(nx.o.status)} ${geoBadge(nx.o)}</span></div>
+   <div class="nc-addr">${esc(fullEnd(nx.o))}</div>
    <div class="nc-cli">${esc(nx.o.nome)}${nx.o.ref?' · Ref.: '+esc(nx.o.ref):''}</div>
-   ${nx.o.obs?`<div class="pend">⚠ ${esc(nx.o.obs)}</div>`:''}
+   ${nx.o.obs?`<div class="pend">Obs.: ${esc(nx.o.obs)}</div>`:''}
+   ${nx.o.ocorrencia?`<div class="pend">⚠ ${esc(nx.o.ocorrencia)}</div>`:''}
    ${payHtml(nx.o)}
    <div class="qacts">
     <a href="${gmaps(nx.o)}" target="_blank" rel="noopener"><button type="button" class="p">Abrir rota</button></a>
+    <button type="button" data-a="pin" data-o="${esc(nx.o.id)}">Ajustar pino</button>
     ${contactHtml(nx.o)}
    </div>
-   ${nx.r.status==='andamento'&&nx.o.status==='rota'?`<div class="row"><button type="button" class="p big" data-a="ok" data-o="${esc(nx.o.id)}">Concluída</button><button type="button" class="d" data-a="pb" data-o="${esc(nx.o.id)}">Problema</button></div>`:nx.r.status==='confirmada'?`<div class="row"><button type="button" class="p big" data-a="ini" data-r="${esc(nx.r.id)}">Iniciar rota</button></div>`:''}
+   ${(!nx.r||nx.r.status==='andamento')&&nx.o.status==='rota'?`<div class="row"><button type="button" class="p big" data-a="ok" data-o="${esc(nx.o.id)}">Concluída</button><button type="button" class="d" data-a="pb" data-o="${esc(nx.o.id)}">Problema</button></div>`:nx.r&&nx.r.status==='confirmada'?`<div class="row"><button type="button" class="p big" data-a="ini" data-r="${esc(nx.r.id)}">Iniciar rota</button></div>`:''}
   </div>`:'';
 
-  document.getElementById('dlist').innerHTML=(rs.length?'':'<div class="empty">Nenhuma rota liberada para você agora.</div>')+
-  rs.map(r=>{
+  const routesHtml=rs.map(r=>{
    const os=r.ids.map(O).filter(Boolean),doneN=os.filter(o=>o.status==='finalizado').length,pct=os.length?Math.round(doneN/os.length*100):0;
    return `<div class="rt"><h4><span>Rota ${esc(r.id)}</span><span>${esc(RST[r.status]||r.status)}</span></h4>
    <div class="prog"><div class="prog-top"><span>Progresso da rota</span><span>${doneN} de ${os.length} concluída(s)</span></div><div class="prog-bar"><div class="prog-fill" style="width:${pct}%"></div></div></div>
    ${r.status==='confirmada'?`<button type="button" class="p big" style="margin-bottom:8px" data-a="ini" data-r="${esc(r.id)}">Iniciar rota</button>`:''}
-   ${r.ids.map((id,i)=>{const o=O(id);if(!o)return '';const done=o.status==='finalizado';return `<div class="st" style="${done?'opacity:.48':''}"><i>${i+1}</i><div><b>#${esc(o.num)} ${esc(o.nome)}</b> ${badge(o.status)}${o.obs&&!done?' <span class="pend">⚠ '+esc(o.obs)+'</span>':''}<br>
-    <strong>${esc(fullEnd(o))}</strong>${o.ref?`<small>Ref.: ${esc(o.ref)}</small>`:''}${o.itens?`<small>${esc(o.itens)}</small>`:''}
+   ${r.ids.map((id,i)=>{const o=O(id);if(!o)return '';const done=o.status==='finalizado';return `<div class="st" style="${done?'opacity:.48':''}"><i>${i+1}</i><div><b>#${esc(o.num)} ${esc(o.nome)}</b> ${badge(o.status)} ${!done?geoBadge(o):''}${o.ocorrencia&&!done?' <span class="pend">⚠ '+esc(o.ocorrencia)+'</span>':''}<br>
+    <strong>${esc(fullEnd(o))}</strong>${o.ref?`<small>Ref.: ${esc(o.ref)}</small>`:''}${o.itens?`<small>${esc(o.itens)}</small>`:''}${o.obs?`<small>Obs.: ${esc(o.obs)}</small>`:''}
     ${payHtml(o)}
-    ${done?'':`<div class="qacts"><a href="${gmaps(o)}" target="_blank" rel="noopener"><button type="button">Abrir rota</button></a>${contactHtml(o)}</div>
+    ${done?'':`<div class="qacts"><a href="${gmaps(o)}" target="_blank" rel="noopener"><button type="button">Abrir rota</button></a><button type="button" data-a="pin" data-o="${esc(o.id)}">Ajustar pino</button>${contactHtml(o)}</div>
     ${r.status==='andamento'&&o.status==='rota'?`<div class="row"><button type="button" class="p" data-a="ok" data-o="${esc(o.id)}">Concluída</button><button type="button" class="d" data-a="pb" data-o="${esc(o.id)}">Problema</button></div>`:''}`}</div></div>`}).join('')}</div>`;
   }).join('');
+
+  const avulsosHtml=avulsos.length?`<div class="rt"><h4><span>Entregas atribuídas</span><span>${avulsos.length} pedido(s)</span></h4>
+   ${avulsos.map((o,i)=>`<div class="st"><i>${i+1}</i><div><b>#${esc(o.num)} ${esc(o.nome)}</b> ${badge(o.status)} ${geoBadge(o)}${o.ocorrencia?' <span class="pend">⚠ '+esc(o.ocorrencia)+'</span>':''}<br>
+    <strong>${esc(fullEnd(o))}</strong>${o.ref?`<small>Ref.: ${esc(o.ref)}</small>`:''}${o.itens?`<small>${esc(o.itens)}</small>`:''}${o.obs?`<small>Obs.: ${esc(o.obs)}</small>`:''}
+    ${payHtml(o)}
+    <div class="qacts"><a href="${gmaps(o)}" target="_blank" rel="noopener"><button type="button">Abrir rota</button></a><button type="button" data-a="pin" data-o="${esc(o.id)}">Ajustar pino</button>${contactHtml(o)}</div>
+    ${o.status==='rota'?`<div class="row"><button type="button" class="p" data-a="ok" data-o="${esc(o.id)}">Concluída</button><button type="button" class="d" data-a="pb" data-o="${esc(o.id)}">Problema</button></div>`:''}</div></div>`).join('')}</div>`:'';
+
+  document.getElementById('dlist').innerHTML=(!rs.length&&!avulsos.length)?'<div class="empty">Nenhuma entrega liberada para você agora.</div>':routesHtml+avulsosHtml;
   updateMap();syncWakeLock();
  };
+
  let loading=false;
  async function dLoad(){
   if(loading||!activeSession)return;loading=true;
+  const tk=getToken();
+  if(!tk){loading=false;cleanup();dLogin('Entre com seu código e senha.');return}
   try{
-   const {data,error}=await sb.rpc('pdv_driver_data');
+   const {data,error}=await sb.rpc('pdv_entregador_dados',{p_token:tk});
    if(error)throw error;
    errCount=0;dNet='';
-   if(!data){cleanup();root.innerHTML='<div class="drv"><h2>Acesso não liberado</h2><p>Sua conta não está ativa como entregador. Fale com o caixa.</p><button id="dout" style="padding:10px 16px">Sair</button></div>';document.getElementById('dout').onclick=async()=>{await sb.auth.signOut();location.reload()};return}
+   if(!data){cleanup();setToken('');dLogin('Sessão expirada ou acesso desativado. Entre novamente.');return}
    const h=JSON.stringify(data);if(h===dHash&&dShell){setInfo();return}dHash=h;
    D=data.driver;did=D.id;
    if(data.loja){BASE=[data.loja.lat,data.loja.lng]}
@@ -263,14 +316,10 @@ document.getElementById('tema').onclick=()=>{const t=document.documentElement.da
    if(!dShell)buildShell();
    view();
   }catch(e){
-   if(/jwt|expired|401|not.*authenticated/i.test((e&&(e.message||e.code||e.status))||'')){
-    cleanup();await sb.auth.signOut().catch(()=>{});dLogin('Sua sessão expirou. Entre novamente.');return;
-   }
    errCount++;dNet='Sem conexão com o servidor. Tentando reconectar…';
    if(!dShell)root.innerHTML='<div class="drv"><h2>Sem conexão</h2><p>Não foi possível carregar. Tentando de novo…</p></div>';
    else setInfo();
-  }
-  finally{
+  }finally{
    loading=false;
    if(activeSession){
     clearTimeout(pollTm);
@@ -288,33 +337,85 @@ document.getElementById('tema').onclick=()=>{const t=document.documentElement.da
    d.showModal();inp.focus();
   });
  }
+ function openPinAdjust(o){
+  const dlg=document.getElementById('pindlg');
+  document.getElementById('pintitle').textContent='Ajustar pino · Pedido #'+o.num;
+  const chk=document.getElementById('pinsavecli');if(chk)chk.checked=false;
+  pinCoords=o.lat!=null&&o.lng!=null?[o.lat,o.lng]:(dPos||BASE);
+  dlg.showModal();
+  setTimeout(()=>{
+   if(!pinMap){
+    pinMap=L.map('pinmap').setView(pinCoords,16);
+    L.tileLayer(tileUrl(),TILE_OPTS).addTo(pinMap);
+    pinMk=L.marker(pinCoords,{draggable:true}).addTo(pinMap);
+    pinMk.on('dragend',()=>{const ll=pinMk.getLatLng();pinCoords=[ll.lat,ll.lng]});
+    pinMap.on('click',ev=>{pinCoords=[ev.latlng.lat,ev.latlng.lng];pinMk.setLatLng(pinCoords)});
+   }else{
+    pinMap.setView(pinCoords,16);
+    pinMk.setLatLng(pinCoords);
+    pinMap.invalidateSize();
+   }
+  },80);
+  document.getElementById('pingps').onclick=()=>{
+   if(dPos){pinCoords=dPos.slice();if(pinMk)pinMk.setLatLng(pinCoords);if(pinMap)pinMap.setView(pinCoords,17);toast('Pino movido para sua posição atual.')}
+   else if(navigator.geolocation){navigator.geolocation.getCurrentPosition(p=>{pinCoords=[p.coords.latitude,p.coords.longitude];if(pinMk)pinMk.setLatLng(pinCoords);if(pinMap)pinMap.setView(pinCoords,17)},()=>toast('Não foi possível obter o GPS agora.',true))}
+   else toast('GPS indisponível neste aparelho.',true);
+  };
+  document.getElementById('pincan').onclick=()=>dlg.close();
+  document.getElementById('pinok').onclick=async()=>{
+   const btn=document.getElementById('pinok');btn.disabled=true;
+   const salvarCli=Boolean(chk&&chk.checked);
+   const {data,error}=await sb.rpc('pdv_entregador_ajustar_localizacao',{p_token:getToken(),p_order_id:o.id,p_lat:pinCoords[0],p_lng:pinCoords[1],p_salvar_no_cadastro:salvarCli});
+   btn.disabled=false;
+   if(error){toast('Não foi possível salvar o pino: '+error.message,true);return}
+   dlg.close();
+   if(data&&data.cliente_atualizado)toast('Localização marcada no pedido e salva no cadastro do cliente.');
+   else if(data&&data.motivo_cliente==='sem_cliente_vinculado')toast('Localização salva neste pedido (pedido sem cliente cadastrado vinculado).');
+   else toast('Localização marcada neste pedido.');
+   dHash='';await dLoad();
+  };
+ }
+
  root.addEventListener('click',async e=>{
   if(e.target.id==='dctr'){if(dPos&&dm)dm.setView(dPos,16);else toast('Localização ainda não disponível. Ative o GPS e permita no navegador.',true);return}
   const b=e.target.closest('button[data-a]');if(!b||b.disabled)return;const a=b.dataset.a;
+  if(a==='pin'){const o=O(b.dataset.o);if(o)openPinAdjust(o);return}
   b.disabled=true;
   try{
-   let res;
-   if(a==='ini')res=await sb.rpc('pdv_driver_start_route',{p_route:b.dataset.r});
-   else if(a==='ok')res=await sb.rpc('pdv_driver_order_action',{p_order:b.dataset.o,p_action:'ok'});
-   else if(a==='pb'){const m=await askProb();if(m===null)return;res=await sb.rpc('pdv_driver_order_action',{p_order:b.dataset.o,p_action:'pb',p_obs:m})}
+   let res;const tk=getToken();
+   if(a==='ini')res=await sb.rpc('pdv_entregador_iniciar_rota',{p_token:tk,p_route_id:b.dataset.r});
+   else if(a==='ok')res=await sb.rpc('pdv_entregador_acao_pedido',{p_token:tk,p_order_id:b.dataset.o,p_action:'ok'});
+   else if(a==='pb'){const m=await askProb();if(m===null)return;res=await sb.rpc('pdv_entregador_acao_pedido',{p_token:tk,p_order_id:b.dataset.o,p_action:'pb',p_obs:m})}
    if(res&&res.error)toast('Não foi possível enviar: '+res.error.message,true);
    dHash='';await dLoad();
   }finally{b.disabled=false}
  });
+
  function dLogin(msg){
   document.getElementById('sair').hidden=true;
-  root.innerHTML='<div class="drv"><div class="lg"><span class="badge">App do Entregador · Opção Lanche</span><h1>Entrar nas <b>Entregas</b></h1><p>Use o e-mail e a senha cadastrados pelo caixa.</p><label for="de">E-mail</label><input id="de" type="email" autocomplete="username"><label for="ds">Senha</label><input id="ds" type="password" autocomplete="current-password"><button class="p big" id="dgo">Entrar</button><p class="err" id="derr">'+esc(msg||'')+'</p></div></div>';
-  const go=async()=>{const btn=document.getElementById('dgo');btn.disabled=true;const{error}=await sb.auth.signInWithPassword({email:document.getElementById('de').value.trim(),password:document.getElementById('ds').value});btn.disabled=false;
-   if(error){dLogin(/invalid/i.test(error.message)?'E-mail ou senha incorretos.':error.message);return}dStart()};
-  document.getElementById('dgo').onclick=go;document.getElementById('ds').onkeydown=e=>{if(e.key==='Enter')go()};
+  root.innerHTML='<div class="drv"><div class="lg"><span class="badge">App do Entregador · Opção Lanche</span><h1>Entrar nas <b>Entregas</b></h1><p>Use o código e a senha fornecidos pelo administrador.</p><label for="dc">Código do entregador</label><input id="dc" type="text" autocomplete="username" placeholder="Ex.: MOTO01" style="text-transform:uppercase"><label for="ds">Senha</label><input id="ds" type="password" autocomplete="current-password"><button class="p big" id="dgo">Entrar</button><p class="err" id="derr">'+esc(msg||'')+'</p></div></div>';
+  const go=async()=>{
+   const cod=(document.getElementById('dc').value||'').trim();
+   const sen=(document.getElementById('ds').value||'').trim();
+   const err=document.getElementById('derr');
+   if(!cod||!sen){err.textContent='Informe seu código e sua senha.';return}
+   const btn=document.getElementById('dgo');btn.disabled=true;err.textContent='Entrando...';
+   const {data,error}=await sb.rpc('pdv_entregador_entrar',{p_codigo:cod,p_senha:sen});
+   btn.disabled=false;
+   if(error||!data||!data.token){err.textContent=(data&&data.erro)||(error&&error.message)||'Código ou senha incorretos.';return}
+   setToken(data.token);
+   dStart();
+  };
+  document.getElementById('dgo').onclick=go;
+  document.getElementById('ds').onkeydown=e=>{if(e.key==='Enter')go()};
+  document.getElementById('dc').onkeydown=e=>{if(e.key==='Enter')document.getElementById('ds').focus()};
  }
  let visOn=false;
  function dStart(){
   activeSession=true;errCount=0;document.getElementById('sair').hidden=false;dLoad();
   if(!visOn){visOn=true;document.addEventListener('visibilitychange',()=>{syncWakeLock();if(!document.hidden&&activeSession)dLoad()})}
  }
- sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&activeSession){cleanup();dLogin('Sessão encerrada.')}});
  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
- sb.auth.getSession().then(({data})=>{if(data.session)dStart();else dLogin()});
+ if(getToken())dStart();else dLogin();
 })();
 </script></body></html>
